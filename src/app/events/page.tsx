@@ -7,8 +7,6 @@ import { EventsSection } from "@/frontend/components/EventsSection";
 import { ProjectFormDialog } from "@/frontend/components/ProjectFormDialog";
 import { useProjects } from "@/frontend/hooks/useProjects";
 import { ProjectInput } from "@/frontend/types/project";
-import { Calendar, MessageSquare } from "lucide-react";
-import { Button } from "@/frontend/components/ui/button";
 
 export default function EventsPage() {
   const { addProject } = useProjects();

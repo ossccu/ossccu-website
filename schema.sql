@@ -74,13 +74,13 @@ CREATE TABLE IF NOT EXISTS public.users (
   id TEXT PRIMARY KEY,
   email TEXT NOT NULL UNIQUE,
   name TEXT NOT NULL,
-  student_id TEXT,
+  student_id TEXT UNIQUE,
   batch TEXT DEFAULT 'City University Student',
   department TEXT DEFAULT 'Dept. of Computer Science & Engineering',
   avatar_url TEXT,
   role TEXT DEFAULT 'member',
   executive_role TEXT,
-  github_handle TEXT,
+  github_handle TEXT UNIQUE,
   gitlab_handle TEXT,
   linkedin_url TEXT,
   codeforces_handle TEXT,
@@ -90,6 +90,8 @@ CREATE TABLE IF NOT EXISTS public.users (
   portfolio_url TEXT,
   pinned_project_ids TEXT[] DEFAULT '{}',
   bookmarked_project_ids TEXT[] DEFAULT '{}',
+  deletion_requested BOOLEAN DEFAULT false,
+  deletion_reason TEXT,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -137,6 +139,25 @@ CREATE TRIGGER on_auth_user_created
 INSERT INTO storage.buckets (id, name, public) 
 VALUES ('avatars', 'avatars', true)
 ON CONFLICT (id) DO NOTHING;
+
+-- -------------------------------------------------------------
+-- 6. Persistent Site Metrics (Visitor Counter)
+-- -------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.site_metrics (
+  id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+  key TEXT UNIQUE NOT NULL,
+  value INTEGER NOT NULL DEFAULT 0,
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now())
+);
+
+ALTER TABLE public.site_metrics ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Allow public read of site metrics" ON public.site_metrics FOR SELECT USING (true);
+CREATE POLICY "Allow public update of site metrics" ON public.site_metrics FOR ALL USING (true);
+
+INSERT INTO public.site_metrics (key, value)
+VALUES ('total_visitors', 1200)
+ON CONFLICT (key) DO NOTHING;
+
 
 CREATE POLICY "Public Read Avatars" ON storage.objects
   FOR SELECT USING (bucket_id = 'avatars');

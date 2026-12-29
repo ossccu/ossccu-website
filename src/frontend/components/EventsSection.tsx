@@ -15,7 +15,6 @@ import {
   ExternalLink,
   MessageSquare,
   Flame,
-  CheckCircle2,
 } from "lucide-react";
 
 export function EventsSection() {
@@ -34,28 +33,17 @@ export function EventsSection() {
 
   const renderTypeBadge = (type: EventType) => {
     switch (type) {
-      case "hackathon":
+      case "bootcamp":
         return (
           <Badge className="bg-secondary/20 text-secondary border border-secondary/40 text-[11px] font-bold uppercase tracking-wider gap-1">
-            <Flame size={12} /> Hackathon
+            <Flame size={12} /> Bootcamp
           </Badge>
         );
       case "workshop":
+      default:
         return (
           <Badge className="bg-primary/20 text-primary border border-primary/40 text-[11px] font-bold uppercase tracking-wider gap-1">
             <Sparkles size={12} /> Workshop
-          </Badge>
-        );
-      case "meetup":
-        return (
-          <Badge className="bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 text-[11px] font-bold uppercase tracking-wider gap-1">
-            <Calendar size={12} /> Meetup
-          </Badge>
-        );
-      case "seminar":
-        return (
-          <Badge className="bg-amber-500/20 text-amber-300 border border-amber-500/40 text-[11px] font-bold uppercase tracking-wider gap-1">
-            <CheckCircle2 size={12} /> Seminar
           </Badge>
         );
     }
@@ -74,10 +62,10 @@ export function EventsSection() {
             <span>COMMUNITY CALENDAR</span>
           </div>
           <h2 className="text-4xl md:text-5xl font-extrabold text-white tracking-tight mb-4">
-            Events & <span className="text-primary">Bootcamps</span>
+            Workshops & <span className="text-primary">Bootcamps</span>
           </h2>
           <p className="text-foreground/75 text-base md:text-lg">
-            Level up your software engineering skills, participate in 48-hour minihackathons, and
+            Level up your software engineering skills, participate in intensive multi-week bootcamps, and
             collaborate in live open-source sprint workshops.
           </p>
         </div>
@@ -234,7 +222,7 @@ export function EventsSection() {
               {activeTab === "upcoming" ? "No Upcoming Events Scheduled Yet" : "No Past Archive Entries"}
             </h3>
             <p className="text-sm text-foreground/75 mb-6 leading-relaxed">
-              We&apos;re cooking up the next hackathon and workshop series. Stay tuned on our Discord
+              We&apos;re cooking up the next bootcamp and workshop series. Stay tuned on our Discord
               community to get first access to registrations!
             </p>
             <Button

@@ -7,8 +7,6 @@ import { ProjectShowcase } from "@/frontend/components/ProjectShowcase";
 import { ProjectFormDialog } from "@/frontend/components/ProjectFormDialog";
 import { useProjects } from "@/frontend/hooks/useProjects";
 import { ProjectInput } from "@/frontend/types/project";
-import { Code2, PlusCircle } from "lucide-react";
-import { Button } from "@/frontend/components/ui/button";
 
 export default function ProjectsPage() {
   const { projects, isLoading, addProject } = useProjects();

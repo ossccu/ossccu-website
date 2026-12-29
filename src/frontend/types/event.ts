@@ -1,4 +1,4 @@
-export type EventType = "hackathon" | "workshop" | "seminar" | "meetup";
+export type EventType = "workshop" | "bootcamp";
 export type EventStatus = "upcoming" | "ongoing" | "past";
 
 export interface CommunityEvent {

@@ -1,6 +1,6 @@
 "use client";
 
-import { ShieldCheck, Code2, Users, Star, Award, Layers, Github, Linkedin } from "lucide-react";
+import { ShieldCheck, Code2, Users, Award, Layers, Github, Linkedin } from "lucide-react";
 import { Badge } from "@/frontend/components/ui/badge";
 
 interface CoreLeader {

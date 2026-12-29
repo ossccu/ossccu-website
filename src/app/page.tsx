@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Button } from "@/frontend/components/ui/button";
 import { Navbar } from "@/frontend/components/Navbar";
@@ -10,13 +10,14 @@ import { ContributorSection } from "@/frontend/components/ContributorSection";
 import { ProjectFormDialog } from "@/frontend/components/ProjectFormDialog";
 import { useProjects } from "@/frontend/hooks/useProjects";
 import { useEvents } from "@/frontend/hooks/useEvents";
+import { useVisitorCount } from "@/frontend/hooks/useVisitorCount";
 import { ProjectInput } from "@/frontend/types/project";
 import {
   Sparkles,
   ArrowRight,
   Code,
   Users,
-  GitPullRequest,
+  Eye,
   Calendar,
   ShieldCheck,
   ChevronRight,
@@ -25,22 +26,58 @@ import {
 export default function Home() {
   const { projects, addProject } = useProjects();
   const { events } = useEvents();
+  const { totalVisitors } = useVisitorCount();
   const [submitModalOpen, setSubmitModalOpen] = useState(false);
+  const [memberCount, setMemberCount] = useState<number>(500);
+
+  // Fetch live member count
+  useEffect(() => {
+    let mounted = true;
+    fetch("/api/users")
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data) => {
+        if (mounted && Array.isArray(data) && data.length > 0) {
+          // Add baseline community scale to verified users
+          setMemberCount(Math.max(data.length, 100));
+        }
+      })
+      .catch(() => null);
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const approvedProjects = projects.filter((p) => p.status === "approved");
-  const projectDisplayCount = approvedProjects.length > 0 ? approvedProjects.length : 12;
-  const featuredProjects = approvedProjects.slice(0, 3);
-  const upcomingEvents = events.filter((e) => e.status === "upcoming" || e.status === "ongoing").slice(0, 2);
+  const projectDisplayCount = approvedProjects.length > 0 ? approvedProjects.length : 20;
+
+  // Strictly filter featured repositories: featured === true AND status === "approved"
+  const featuredProjects = projects.filter((p) => p.status === "approved" && Boolean(p.featured));
+
+  // Events: Workshops & Bootcamps only
+  const upcomingEvents = events
+    .filter((e) => (e.status === "upcoming" || e.status === "ongoing") && (e.type === "workshop" || e.type === "bootcamp"))
+    .slice(0, 2);
 
   const heroStats = [
-    { label: "Community Members", value: "500+", icon: Users, color: "text-primary" },
+    {
+      label: "Community Members",
+      value: `${memberCount.toLocaleString()}+`,
+      icon: Users,
+      color: "text-primary",
+    },
     {
       label: "Open Source Projects",
       value: `${projectDisplayCount}+`,
       icon: Code,
       color: "text-secondary",
     },
-    { label: "Code Contributions", value: "1,200+", icon: GitPullRequest, color: "text-accent" },
+    {
+      label: "Total Visitors",
+      value: totalVisitors.toLocaleString(),
+      icon: Eye,
+      color: "text-cyan-400",
+    },
   ];
 
   const techCategoryPills = [
@@ -126,7 +163,7 @@ export default function Home() {
             ))}
           </div>
 
-          {/* Hero Dynamic Stats Strip */}
+          {/* Hero Dynamic Stats Strip (Community Members, Open Source Projects, Total Visitors) */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-3xl mx-auto">
             {heroStats.map((stat, index) => {
               const Icon = stat.icon;
@@ -183,13 +220,13 @@ export default function Home() {
             </div>
           ) : (
             <div className="text-center py-12 text-muted-foreground">
-              Loading featured projects...
+              No featured projects found at this time.
             </div>
           )}
         </div>
       </section>
 
-      {/* Highlight Preview: Events */}
+      {/* Highlight Preview: Events (Workshops & Bootcamps) */}
       <section className="py-20 bg-background border-b border-primary/20">
         <div className="container">
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-10">
@@ -199,7 +236,7 @@ export default function Home() {
                 <span>UPCOMING HAPPENINGS</span>
               </div>
               <h2 className="text-3xl sm:text-4xl font-extrabold text-white">
-                Workshops & <span className="text-secondary">Hackathons</span>
+                Workshops & <span className="text-secondary">Bootcamps</span>
               </h2>
             </div>
 
@@ -249,7 +286,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* Contributor Showcase Section */}
+      {/* Contributor Showcase Section (Builders of OSSCCU) */}
       <ContributorSection />
 
       {/* About & Leadership Teaser */}

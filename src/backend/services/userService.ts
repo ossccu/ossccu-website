@@ -23,6 +23,8 @@ export interface UserProfile {
   portfolioUrl?: string;
   pinnedProjectIds?: string[];
   bookmarkedProjectIds?: string[];
+  deletionRequested?: boolean;
+  deletionReason?: string;
   createdAt?: string;
 }
 
@@ -129,6 +131,8 @@ function mapDbRowToUserProfile(r: typeof users.$inferSelect): UserProfile {
     portfolioUrl: r.portfolioUrl || undefined,
     pinnedProjectIds: (r.pinnedProjectIds as string[]) || [],
     bookmarkedProjectIds: (r.bookmarkedProjectIds as string[]) || [],
+    deletionRequested: Boolean(r.deletionRequested),
+    deletionReason: r.deletionReason || undefined,
     createdAt: r.createdAt ? r.createdAt.toISOString() : undefined,
   };
 }
@@ -172,6 +176,34 @@ export const userService = {
       }
     }
     const found = memoryUsers.find((u) => u.email.toLowerCase() === clean);
+    return found || null;
+  },
+
+  async getUserByStudentId(studentId: string): Promise<UserProfile | null> {
+    const clean = studentId.toLowerCase().trim();
+    if (isDbConnected && db) {
+      try {
+        const [row] = await db.select().from(users).where(eq(users.studentId, clean));
+        if (row) return mapDbRowToUserProfile(row);
+      } catch (err) {
+        console.warn("Drizzle getUserByStudentId failed:", err);
+      }
+    }
+    const found = memoryUsers.find((u) => u.studentId?.toLowerCase().trim() === clean);
+    return found || null;
+  },
+
+  async getUserByGithubHandle(githubHandle: string): Promise<UserProfile | null> {
+    const clean = githubHandle.toLowerCase().trim().replace(/^@/, "");
+    if (isDbConnected && db) {
+      try {
+        const [row] = await db.select().from(users).where(eq(users.githubHandle, clean));
+        if (row) return mapDbRowToUserProfile(row);
+      } catch (err) {
+        console.warn("Drizzle getUserByGithubHandle failed:", err);
+      }
+    }
+    const found = memoryUsers.find((u) => u.githubHandle?.toLowerCase().trim().replace(/^@/, "") === clean);
     return found || null;
   },
 
@@ -236,8 +268,8 @@ export const userService = {
       gitlabHandle: data.gitlab_handle,
       role,
       executiveRole: data.executive_role,
-      department: data.department || "Dept. of Computer Science & Engineering",
-      batch: data.batch || "City University Student",
+      department: data.department || "Computer Science and Engineering",
+      batch: data.batch || undefined,
       pinnedProjectIds: [],
       bookmarkedProjectIds: [],
       createdAt: new Date().toISOString(),
@@ -299,6 +331,8 @@ export const userService = {
         if (data.portfolioUrl !== undefined) updatePayload.portfolioUrl = data.portfolioUrl;
         if (data.pinnedProjectIds !== undefined) updatePayload.pinnedProjectIds = data.pinnedProjectIds;
         if (data.bookmarkedProjectIds !== undefined) updatePayload.bookmarkedProjectIds = data.bookmarkedProjectIds;
+        if (data.deletionRequested !== undefined) updatePayload.deletionRequested = data.deletionRequested;
+        if (data.deletionReason !== undefined) updatePayload.deletionReason = data.deletionReason;
 
         // Admin-only updates
         if (data.role !== undefined) updatePayload.role = data.role;
@@ -328,5 +362,21 @@ export const userService = {
 
   async setExecutiveRole(userId: string, executiveRole: ExecutiveRole): Promise<boolean> {
     return !!(await this.updateUser(userId, { executiveRole }));
+  },
+
+  async deleteUser(userId: string): Promise<boolean> {
+    if (isDbConnected && db) {
+      try {
+        await db.delete(users).where(eq(users.id, userId));
+      } catch (err) {
+        console.warn("Drizzle deleteUser failed:", err);
+      }
+    }
+
+    const idx = memoryUsers.findIndex((u) => u.id === userId);
+    if (idx >= 0) {
+      memoryUsers.splice(idx, 1);
+    }
+    return true;
   },
 };

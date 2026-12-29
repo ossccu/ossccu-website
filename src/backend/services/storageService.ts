@@ -58,4 +58,50 @@ export const storageService = {
       reader.readAsDataURL(file);
     });
   },
+
+  async uploadCoverImage(file: File, prefix = "projects"): Promise<UploadAvatarResult> {
+    const MAX_SIZE = 5 * 1024 * 1024;
+    if (file.size > MAX_SIZE) {
+      return { success: false, error: "Image size exceeds 5MB limit." };
+    }
+
+    const validTypes = ["image/png", "image/jpeg", "image/webp"];
+    if (!validTypes.includes(file.type)) {
+      return { success: false, error: "Only PNG, JPEG, and WebP images are supported." };
+    }
+
+    const ext = file.name.split(".").pop() || "png";
+    const filePath = `${prefix}/${Date.now()}-${Math.random().toString(36).substring(7)}.${ext}`;
+
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const { error: uploadError } = await supabase.storage
+          .from("projects")
+          .upload(filePath, file, {
+            upsert: true,
+            contentType: file.type,
+          });
+
+        if (!uploadError) {
+          const { data } = supabase.storage.from("projects").getPublicUrl(filePath);
+          if (data?.publicUrl) {
+            return { success: true, url: data.publicUrl };
+          }
+        }
+      } catch (err: any) {
+        console.warn("Projects storage exception, attempting avatars bucket or fallback:", err);
+      }
+    }
+
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        resolve({ success: true, url: reader.result as string });
+      };
+      reader.onerror = () => {
+        resolve({ success: false, error: "Failed to read image file." });
+      };
+      reader.readAsDataURL(file);
+    });
+  },
 };

@@ -2,6 +2,7 @@
 
 import { useState, useMemo, useEffect, useRef } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/frontend/contexts/AuthContext";
 import { useProjects } from "@/frontend/hooks/useProjects";
 import { Project, ProjectInput, ProjectStatus } from "@/frontend/types/project";
@@ -28,6 +29,16 @@ import {
   AlertDialogTitle,
 } from "@/frontend/components/ui/alert-dialog";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/frontend/components/ui/dialog";
+import Cropper from "react-easy-crop";
+import { getCroppedImg, PixelCrop } from "@/frontend/lib/cropImage";
+import {
   Sparkles,
   PlusCircle,
   Edit2,
@@ -51,19 +62,23 @@ import {
   Award,
   KeyRound,
   MessageSquare,
+  AlertTriangle,
 } from "lucide-react";
 import { toast } from "sonner";
 import { fetchGitHubStats } from "@/backend/services/githubService";
+import { formatBatch } from "@/lib/validation";
 
 type MainView = "projects" | "bookmarks" | "profile" | "security";
 type ProjectTab = "all" | "approved" | "pending" | "rejected";
 
 export default function DashboardPage() {
+  const router = useRouter();
   const {
     user,
     isLoading: authLoading,
     updateUserProfile,
     togglePinnedProject,
+    refreshProfile,
   } = useAuth();
   const {
     projects,
@@ -84,9 +99,14 @@ export default function DashboardPage() {
 
   const [totalStars, setTotalStars] = useState(0);
 
-  // Avatar upload
+  // Avatar upload & Circular Cropper
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const [cropModalOpen, setCropModalOpen] = useState(false);
+  const [imageToCrop, setImageToCrop] = useState<string | null>(null);
+  const [crop, setCrop] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [zoom, setZoom] = useState(1);
+  const [croppedAreaPixels, setCroppedAreaPixels] = useState<PixelCrop | null>(null);
 
   // Profile Handles Form
   const [profileForm, setProfileForm] = useState({
@@ -105,6 +125,83 @@ export default function DashboardPage() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [isChangingPassword, setIsChangingPassword] = useState(false);
+
+  // Danger Zone Deletion Request State
+  const [deleteRequestModalOpen, setDeleteRequestModalOpen] = useState(false);
+  const [confirmHandleInput, setConfirmHandleInput] = useState("");
+  const [deleteReasonInput, setDeleteReasonInput] = useState("");
+  const [isSubmittingDeleteRequest, setIsSubmittingDeleteRequest] = useState(false);
+
+  // First-time OAuth Onboarding Gate
+  useEffect(() => {
+    if (!authLoading && user) {
+      const needsOnboarding =
+        !user.studentId ||
+        !user.batch ||
+        user.batch === "City University Student" ||
+        !user.department ||
+        user.department === "City University";
+
+      if (needsOnboarding) {
+        router.replace("/onboarding");
+      }
+    }
+  }, [user, authLoading, router]);
+
+  const handleRequestDeletion = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    const target = user.githubUsername || user.name;
+    if (confirmHandleInput.trim().toLowerCase() !== target.trim().toLowerCase()) {
+      toast.error(`Please type "${target}" exactly to confirm.`);
+      return;
+    }
+    setIsSubmittingDeleteRequest(true);
+    try {
+      const res = await fetch("/api/users/profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: user.id,
+          deletionRequested: true,
+          deletionReason: deleteReasonInput.trim() || "User requested account deletion.",
+        }),
+      });
+      if (!res.ok) throw new Error("Failed to submit deletion request");
+      await refreshProfile();
+      setDeleteRequestModalOpen(false);
+      setConfirmHandleInput("");
+      setDeleteReasonInput("");
+      toast.success("Account deletion request submitted to administrators.");
+    } catch (err: any) {
+      toast.error(err.message || "Failed to submit request.");
+    } finally {
+      setIsSubmittingDeleteRequest(false);
+    }
+  };
+
+  const handleCancelDeletionRequest = async () => {
+    if (!user) return;
+    setIsSubmittingDeleteRequest(true);
+    try {
+      const res = await fetch("/api/users/profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: user.id,
+          deletionRequested: false,
+          deletionReason: "",
+        }),
+      });
+      if (!res.ok) throw new Error("Failed to cancel deletion request");
+      await refreshProfile();
+      toast.success("Account deletion request cancelled.");
+    } catch (err: any) {
+      toast.error(err.message || "Failed to cancel request.");
+    } finally {
+      setIsSubmittingDeleteRequest(false);
+    }
+  };
 
   useEffect(() => {
     if (user) {
@@ -214,21 +311,46 @@ export default function DashboardPage() {
     }
   };
 
-  const handleAvatarFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleAvatarFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !user) return;
 
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("File size exceeds 5MB limit.");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.addEventListener("load", () => {
+      setImageToCrop(reader.result as string);
+      setCrop({ x: 0, y: 0 });
+      setZoom(1);
+      setCropModalOpen(true);
+    });
+    reader.readAsDataURL(file);
+
+    // Reset input value to allow selecting same file again if needed
+    e.target.value = "";
+  };
+
+  const handleConfirmCropAndUpload = async () => {
+    if (!imageToCrop || !croppedAreaPixels || !user) return;
+
     try {
       setIsUploadingAvatar(true);
-      const res = await storageService.uploadAvatar(file, user.id);
+      const croppedFile = await getCroppedImg(imageToCrop, croppedAreaPixels);
+      const res = await storageService.uploadAvatar(croppedFile, user.id);
       if (res.success && res.url) {
         await updateUserProfile({ avatarUrl: res.url });
-        toast.success("Profile photo updated successfully!");
+        toast.success("Profile photo cropped and updated successfully!");
+        setCropModalOpen(false);
+        setImageToCrop(null);
       } else {
-        toast.error(res.error || "Failed to upload avatar.");
+        toast.error(res.error || "Failed to upload cropped avatar.");
       }
-    } catch {
-      toast.error("An error occurred while uploading avatar.");
+    } catch (err: any) {
+      console.error(err);
+      toast.error(err.message || "Failed to crop and save avatar.");
     } finally {
       setIsUploadingAvatar(false);
     }
@@ -393,17 +515,11 @@ export default function DashboardPage() {
 
                     <p className="text-xs sm:text-sm text-muted-foreground mb-2 flex items-center gap-2">
                       <GraduationCap size={15} className="text-secondary shrink-0" />
-                      <span>{user.batch || "City University"} • {user.department || "Computer Science & Engineering"}</span>
+                      <span>{formatBatch(user.batch, "City University")} • {user.department || "Computer Science and Engineering"}</span>
                     </p>
 
                     <div className="flex flex-wrap items-center gap-3 text-xs text-foreground/80 font-mono">
                       <span>{user.email}</span>
-                      {user.studentId && (
-                        <>
-                          <span>•</span>
-                          <span className="text-cyan-300">ID: {user.studentId}</span>
-                        </>
-                      )}
                       {user.githubUsername && (
                         <>
                           <span>•</span>
@@ -837,15 +953,6 @@ export default function DashboardPage() {
                     </div>
 
                     <div>
-                      <Label className="text-[11px] text-muted-foreground">Student ID</Label>
-                      <Input
-                        disabled
-                        value={user.studentId || "Verified Student"}
-                        className="bg-background/40 border-primary/20 text-cyan-300 font-mono font-bold cursor-not-allowed text-xs h-9"
-                      />
-                    </div>
-
-                    <div>
                       <Label className="text-[11px] text-muted-foreground">University Email</Label>
                       <Input
                         disabled
@@ -858,16 +965,16 @@ export default function DashboardPage() {
                       <Label className="text-[11px] text-muted-foreground">Department & Batch</Label>
                       <Input
                         disabled
-                        value={`${user.department || "CSE"} • ${user.batch || "City University"}`}
+                        value={`${user.department || "CSE"} • ${formatBatch(user.batch, "City University")}`}
                         className="bg-background/40 border-primary/20 text-slate-300 cursor-not-allowed text-xs h-9"
                       />
                     </div>
 
                     <div>
                       <Label className="text-[11px] text-muted-foreground">Platform Role</Label>
-                      <div className="mt-1 flex items-center gap-2">
+                      <div className="mt-1 flex flex-wrap items-center gap-2">
                         <Badge className="bg-primary/20 text-primary border border-primary/30 text-xs">
-                          {user.role}
+                          {user.role === "admin" ? "Admin" : "Community Member"}
                         </Badge>
                         {user.executiveRole && (
                           <Badge className="bg-amber-500/20 text-amber-300 border border-amber-500/40 text-xs">
@@ -990,52 +1097,109 @@ export default function DashboardPage() {
               </div>
             )}
 
-            {/* VIEW 4: SECURITY & PASSWORD */}
+            {/* VIEW 4: SECURITY & PASSWORD & DANGER ZONE */}
             {mainView === "security" && (
-              <div className="max-w-md bg-card/75 border border-primary/20 rounded-2xl p-6 backdrop-blur-md">
-                <div className="flex items-center gap-2 mb-2">
-                  <KeyRound size={18} className="text-primary" />
-                  <h3 className="text-sm font-bold text-white uppercase tracking-wider font-mono">
-                    Change Password
-                  </h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-4xl">
+                {/* Change Password Card */}
+                <div className="bg-card/75 border border-primary/20 rounded-2xl p-6 backdrop-blur-md h-fit">
+                  <div className="flex items-center gap-2 mb-2">
+                    <KeyRound size={18} className="text-primary" />
+                    <h3 className="text-sm font-bold text-white uppercase tracking-wider font-mono">
+                      Change Password
+                    </h3>
+                  </div>
+                  <p className="text-xs text-muted-foreground mb-5">
+                    Update your account password for secure access to the OSSCCU platform.
+                  </p>
+
+                  <form onSubmit={handleChangePassword} className="space-y-4">
+                    <div className="space-y-1.5">
+                      <Label className="text-xs text-slate-300">New Password</Label>
+                      <Input
+                        type="password"
+                        placeholder="••••••••"
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        className="bg-background/80 border-primary/30 text-xs h-10"
+                        required
+                      />
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label className="text-xs text-slate-300">Confirm New Password</Label>
+                      <Input
+                        type="password"
+                        placeholder="••••••••"
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        className="bg-background/80 border-primary/30 text-xs h-10"
+                        required
+                      />
+                    </div>
+
+                    <Button
+                      type="submit"
+                      disabled={isChangingPassword}
+                      className="w-full bg-primary text-primary-foreground font-bold text-xs h-10 neon-button mt-2"
+                    >
+                      {isChangingPassword ? "Updating Password..." : "Update Password"}
+                    </Button>
+                  </form>
                 </div>
-                <p className="text-xs text-muted-foreground mb-5">
-                  Update your account password for secure access to the OSSCCU platform.
-                </p>
 
-                <form onSubmit={handleChangePassword} className="space-y-4">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs text-slate-300">New Password</Label>
-                    <Input
-                      type="password"
-                      placeholder="••••••••"
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      className="bg-background/80 border-primary/30 text-xs h-10"
-                      required
-                    />
+                {/* Danger Zone Card */}
+                <div className="bg-rose-950/20 border border-rose-500/30 rounded-2xl p-6 backdrop-blur-md h-fit">
+                  <div className="flex items-center gap-2 mb-2 text-rose-400">
+                    <AlertTriangle size={18} />
+                    <h3 className="text-sm font-bold uppercase tracking-wider font-mono">
+                      Danger Zone
+                    </h3>
                   </div>
+                  <p className="text-xs text-muted-foreground mb-5 leading-relaxed">
+                    Request complete deletion of your OSSCCU developer profile, student credentials, and portfolio records.
+                  </p>
 
-                  <div className="space-y-1.5">
-                    <Label className="text-xs text-slate-300">Confirm New Password</Label>
-                    <Input
-                      type="password"
-                      placeholder="••••••••"
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      className="bg-background/80 border-primary/30 text-xs h-10"
-                      required
-                    />
-                  </div>
+                  {user.deletionRequested ? (
+                    <div className="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 space-y-3">
+                      <div className="flex items-start gap-2.5 text-xs text-rose-300">
+                        <Clock size={16} className="shrink-0 mt-0.5 text-rose-400" />
+                        <div>
+                          <p className="font-semibold text-white">Deletion Request Pending</p>
+                          <p className="text-muted-foreground mt-0.5">
+                            You have requested permanent account deletion. An administrator will review and purge your records.
+                          </p>
+                        </div>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={handleCancelDeletionRequest}
+                        disabled={isSubmittingDeleteRequest}
+                        className="w-full border-rose-500/40 text-rose-300 hover:bg-rose-500/20 text-xs h-9"
+                      >
+                        {isSubmittingDeleteRequest ? "Cancelling..." : "Cancel Deletion Request"}
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      <div className="p-3.5 rounded-xl bg-slate-950/60 border border-rose-500/20 text-xs text-foreground/80 space-y-1">
+                        <p className="font-semibold text-rose-300">Permanent Record Removal</p>
+                        <p className="text-muted-foreground text-[11px] leading-relaxed">
+                          Once processed, your student ID and GitHub handle will be liberated for new registrations, and all your project ownership data will be permanently wiped.
+                        </p>
+                      </div>
 
-                  <Button
-                    type="submit"
-                    disabled={isChangingPassword}
-                    className="w-full bg-primary text-primary-foreground font-bold text-xs h-10 neon-button mt-2"
-                  >
-                    {isChangingPassword ? "Updating Password..." : "Update Password"}
-                  </Button>
-                </form>
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        onClick={() => setDeleteRequestModalOpen(true)}
+                        className="w-full bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs h-10 shadow-md shadow-rose-900/30"
+                      >
+                        Request Account Deletion
+                      </Button>
+                    </div>
+                  )}
+                </div>
               </div>
             )}
           </>
@@ -1093,6 +1257,146 @@ export default function DashboardPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Circular Avatar Cropper Dialog */}
+      <Dialog open={cropModalOpen} onOpenChange={setCropModalOpen}>
+        <DialogContent className="max-w-md bg-card/95 border-primary/30 text-foreground backdrop-blur-xl rounded-2xl p-6 shadow-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-bold text-white flex items-center gap-2">
+              <Camera size={18} className="text-primary" />
+              <span>Crop Profile Photo</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              Drag to reposition and use the zoom slider for a clean circular avatar.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="relative w-full h-64 bg-slate-950 rounded-xl overflow-hidden my-3 border border-primary/20">
+            {imageToCrop && (
+              <Cropper
+                image={imageToCrop}
+                crop={crop}
+                zoom={zoom}
+                aspect={1}
+                cropShape="round"
+                showGrid={false}
+                onCropChange={setCrop}
+                onZoomChange={setZoom}
+                onCropComplete={(_, croppedPixels) => setCroppedAreaPixels(croppedPixels)}
+              />
+            )}
+          </div>
+
+          {/* Zoom Slider */}
+          <div className="flex items-center gap-3 px-1 my-2">
+            <span className="text-xs text-muted-foreground font-mono">Zoom</span>
+            <input
+              type="range"
+              min={1}
+              max={3}
+              step={0.1}
+              value={zoom}
+              onChange={(e) => setZoom(Number(e.target.value))}
+              className="w-full accent-cyan-400 cursor-pointer h-1.5 bg-slate-800 rounded-lg"
+            />
+          </div>
+
+          <DialogFooter className="mt-4 gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setCropModalOpen(false);
+                setImageToCrop(null);
+              }}
+              disabled={isUploadingAvatar}
+              className="text-xs border-primary/30"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              onClick={handleConfirmCropAndUpload}
+              disabled={isUploadingAvatar}
+              className="bg-primary text-primary-foreground hover:bg-primary/90 font-bold text-xs"
+            >
+              {isUploadingAvatar ? (
+                <>
+                  <Spinner className="size-4 mr-2" />
+                  <span>Saving...</span>
+                </>
+              ) : (
+                "Save & Upload Photo"
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Danger Zone Account Deletion Confirmation Dialog */}
+      <Dialog open={deleteRequestModalOpen} onOpenChange={setDeleteRequestModalOpen}>
+        <DialogContent className="max-w-md bg-card/95 border-rose-500/40 text-foreground backdrop-blur-xl rounded-2xl p-6 shadow-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-bold text-white flex items-center gap-2">
+              <AlertTriangle className="text-rose-500" size={20} />
+              <span>Confirm Account Deletion Request</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-muted-foreground">
+              This action requests administrators to permanently delete your account and release your student ID.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleRequestDeletion} className="space-y-4 mt-3">
+            <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-xs text-rose-300">
+              To proceed, please type your handle <strong className="text-white font-mono">{user?.githubUsername || user?.name}</strong> below:
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs text-slate-300">Confirmation Handle</Label>
+              <Input
+                value={confirmHandleInput}
+                onChange={(e) => setConfirmHandleInput(e.target.value)}
+                placeholder={user?.githubUsername || user?.name || "handle"}
+                className="bg-background/80 border-rose-500/30 text-xs h-9 font-mono focus:border-rose-500"
+                required
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs text-slate-300">Reason for Leaving (Optional)</Label>
+              <Input
+                value={deleteReasonInput}
+                onChange={(e) => setDeleteReasonInput(e.target.value)}
+                placeholder="e.g. Graduated, re-registering with new email..."
+                className="bg-background/80 border-primary/30 text-xs h-9"
+              />
+            </div>
+
+            <DialogFooter className="gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setDeleteRequestModalOpen(false)}
+                disabled={isSubmittingDeleteRequest}
+                className="border-primary/30 text-xs"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                variant="destructive"
+                disabled={
+                  isSubmittingDeleteRequest ||
+                  confirmHandleInput.trim().toLowerCase() !== (user?.githubUsername || user?.name || "").trim().toLowerCase()
+                }
+                className="bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs"
+              >
+                {isSubmittingDeleteRequest ? "Submitting..." : "Submit Deletion Request"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

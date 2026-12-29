@@ -65,9 +65,10 @@ import {
   UserCheck,
 } from "lucide-react";
 import { toast } from "sonner";
+import { formatBatch } from "@/lib/validation";
 
 type TabFilter = "all" | "pending" | "approved" | "rejected";
-type AdminSection = "projects" | "events" | "users";
+type AdminSection = "projects" | "events" | "users" | "deletions";
 
 const EXECUTIVE_ROLE_OPTIONS: { label: string; value: string }[] = [
   { label: "None (General Member)", value: "none" },
@@ -137,6 +138,13 @@ export default function AdminPage() {
   const [userList, setUserList] = useState<any[]>([]);
   const [isLoadingUsers, setIsLoadingUsers] = useState(false);
   const [userSearchQuery, setUserSearchQuery] = useState("");
+  const [userToDeleteCompletely, setUserToDeleteCompletely] = useState<any | null>(null);
+  const [isPurgingUser, setIsPurgingUser] = useState(false);
+
+  const deletionRequests = useMemo(
+    () => userList.filter((u) => Boolean(u.deletionRequested)),
+    [userList]
+  );
 
   const fetchUsers = async () => {
     try {
@@ -154,10 +162,53 @@ export default function AdminPage() {
   };
 
   useEffect(() => {
-    if (adminSection === "users") {
+    if (adminSection === "users" || adminSection === "deletions") {
       fetchUsers();
     }
   }, [adminSection]);
+
+  const handleRejectDeletionRequest = async (userId: string) => {
+    try {
+      const res = await fetch("/api/users/profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: userId,
+          deletionRequested: false,
+          deletionReason: "",
+        }),
+      });
+      if (res.ok) {
+        toast.success("Deletion request rejected. Account preserved.");
+        fetchUsers();
+      } else {
+        toast.error("Failed to reject deletion request.");
+      }
+    } catch {
+      toast.error("Failed to reject deletion request.");
+    }
+  };
+
+  const handleConfirmPurgeUser = async () => {
+    if (!userToDeleteCompletely) return;
+    setIsPurgingUser(true);
+    try {
+      const res = await fetch(`/api/users/${userToDeleteCompletely.id}`, {
+        method: "DELETE",
+      });
+      if (res.ok) {
+        toast.success(`User ${userToDeleteCompletely.name} was permanently removed.`);
+        setUserToDeleteCompletely(null);
+        fetchUsers();
+      } else {
+        toast.error("Failed to delete user account.");
+      }
+    } catch {
+      toast.error("Failed to delete user account.");
+    } finally {
+      setIsPurgingUser(false);
+    }
+  };
 
   // Strict Role Guard - No PIN passkey. Admins enter immediately; non-admins get booted to /dashboard.
   useEffect(() => {
@@ -593,6 +644,23 @@ export default function AdminPage() {
             <span className="text-[10px] px-1.5 py-0.2 rounded-full font-mono bg-black/20">
               {userList.length}
             </span>
+          </button>
+
+          <button
+            onClick={() => setAdminSection("deletions")}
+            className={`text-xs sm:text-sm font-bold px-4 py-2 rounded-lg transition-all flex items-center gap-2 ${
+              adminSection === "deletions"
+                ? "bg-rose-600 text-white shadow-md shadow-rose-600/30"
+                : "text-foreground/70 hover:text-white hover:bg-rose-500/10"
+            }`}
+          >
+            <Trash2 size={15} />
+            <span>Deletion Requests</span>
+            {deletionRequests.length > 0 && (
+              <span className="text-[10px] px-1.5 py-0.2 rounded-full font-mono bg-rose-950 text-rose-300 border border-rose-500/40">
+                {deletionRequests.length}
+              </span>
+            )}
           </button>
         </div>
 
@@ -1030,10 +1098,10 @@ export default function AdminPage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4">
               <div>
                 <h1 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight mb-2">
-                  Community <span className="text-primary">Events & Workshops</span>
+                  Community <span className="text-primary">Workshops & Bootcamps</span>
                 </h1>
                 <p className="text-muted-foreground text-sm">
-                  Schedule upcoming bootcamps, manage ongoing hackathons, and archive past community highlights.
+                  Schedule upcoming bootcamps, manage ongoing workshops, and archive past community sessions.
                 </p>
               </div>
               <Button
@@ -1238,7 +1306,7 @@ export default function AdminPage() {
 
                           <td className="p-4">
                             <p className="font-mono text-cyan-300 font-semibold">{u.studentId || "—"}</p>
-                            <p className="text-muted-foreground text-[11px]">{u.batch || "City University"} • {u.department || "CSE"}</p>
+                            <p className="text-muted-foreground text-[11px]">{formatBatch(u.batch, "City University")} • {u.department || "CSE"}</p>
                           </td>
 
                           <td className="p-4">
@@ -1304,6 +1372,91 @@ export default function AdminPage() {
             </div>
           </div>
         )}
+
+        {/* MODULE 4: ACCOUNT DELETION REQUESTS CONSOLE */}
+        {adminSection === "deletions" && (
+          <div>
+            <div className="mb-8">
+              <h1 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight mb-2">
+                Account Deletion <span className="text-rose-500">Requests</span>
+              </h1>
+              <p className="text-muted-foreground text-sm sm:text-base">
+                Review user account removal requests. Rejecting removes the deletion flag; approving completely purges the authentication record and releases student credentials.
+              </p>
+            </div>
+
+            {deletionRequests.length > 0 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {deletionRequests.map((u) => (
+                  <div
+                    key={u.id}
+                    className="p-6 rounded-2xl bg-card/80 border border-rose-500/30 backdrop-blur-md flex flex-col justify-between shadow-[0_4px_25px_rgba(244,63,94,0.1)]"
+                  >
+                    <div>
+                      <div className="flex items-center gap-3 mb-4">
+                        <img
+                          src={u.avatarUrl || `https://api.dicebear.com/7.x/identicon/svg?seed=${u.email}`}
+                          alt={u.name}
+                          className="w-12 h-12 rounded-full border border-rose-500/40 object-cover"
+                        />
+                        <div>
+                          <h3 className="font-bold text-white text-base leading-snug">{u.name}</h3>
+                          <p className="text-xs text-muted-foreground font-mono">{u.email}</p>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2 text-xs bg-slate-950/60 p-3.5 rounded-xl border border-rose-500/15 mb-4">
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Student ID:</span>
+                          <span className="font-mono text-cyan-300 font-semibold">{u.studentId || "None"}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">Batch & Dept:</span>
+                          <span className="text-slate-300">{formatBatch(u.batch, "—")} • {u.department || "—"}</span>
+                        </div>
+                        <div className="pt-2 border-t border-slate-800">
+                          <p className="text-muted-foreground text-[11px] font-semibold mb-1">Reason for request:</p>
+                          <p className="text-slate-300 italic bg-slate-900/80 p-2 rounded border border-slate-800 text-xs">
+                            &quot;{u.deletionReason || "No specific reason provided."}&quot;
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 pt-3 border-t border-rose-500/20">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleRejectDeletionRequest(u.id)}
+                        className="flex-1 border-primary/30 text-xs text-slate-300 hover:text-white hover:bg-primary/10"
+                      >
+                        Reject Request
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        onClick={() => setUserToDeleteCompletely(u)}
+                        className="flex-1 bg-rose-600 hover:bg-rose-700 text-xs font-bold text-white shadow-md shadow-rose-950/50"
+                      >
+                        Delete Completely
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="py-20 text-center bg-card/30 border border-dashed border-primary/30 rounded-2xl p-8 max-w-md mx-auto">
+                <CheckCircle2 size={36} className="text-emerald-400 mx-auto mb-3" />
+                <h3 className="text-lg font-bold text-white mb-2">No Deletion Requests</h3>
+                <p className="text-xs text-muted-foreground">
+                  All member accounts are currently active with zero pending deletion requests.
+                </p>
+              </div>
+            )}
+          </div>
+        )}
       </main>
 
       {/* Rejection Feedback Dialog */}
@@ -1364,7 +1517,7 @@ export default function AdminPage() {
               {editingEvent ? "Edit Community Event" : "Create Community Event"}
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
-              Add details for the hackathon, workshop, or seminar.
+              Add details for the workshop or bootcamp.
             </DialogDescription>
           </DialogHeader>
 
@@ -1433,9 +1586,7 @@ export default function AdminPage() {
                   className="w-full h-9 bg-background/80 border border-primary/30 rounded-lg px-2 text-xs text-foreground outline-none"
                 >
                   <option value="workshop">Workshop</option>
-                  <option value="hackathon">Hackathon</option>
-                  <option value="meetup">Meetup</option>
-                  <option value="seminar">Seminar</option>
+                  <option value="bootcamp">Bootcamp</option>
                 </select>
               </div>
 
@@ -1561,6 +1712,45 @@ export default function AdminPage() {
                 </>
               ) : (
                 "Reset Store"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Complete User Account Deletion Confirmation Alert */}
+      <AlertDialog
+        open={!!userToDeleteCompletely}
+        onOpenChange={(open) => !open && setUserToDeleteCompletely(null)}
+      >
+        <AlertDialogContent className="bg-card border-rose-500/40 text-foreground">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-white flex items-center gap-2">
+              <Trash2 className="text-rose-500" size={18} />
+              <span>Permanently Delete Account: {userToDeleteCompletely?.name}?</span>
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-muted-foreground text-xs leading-relaxed">
+              This will completely erase the user from both authentication (Supabase auth.users) and the platform database (public.users). Their Student ID (<span className="text-cyan-300 font-mono">{userToDeleteCompletely?.studentId || "N/A"}</span>) and email will be immediately released for fresh registration.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel
+              disabled={isPurgingUser}
+              className="border-primary/30 text-foreground text-xs"
+            >
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmPurgeUser}
+              disabled={isPurgingUser}
+              className="bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs"
+            >
+              {isPurgingUser ? (
+                <>
+                  <Spinner className="size-4 mr-1.5" /> Purging Account...
+                </>
+              ) : (
+                "Delete Account Completely"
               )}
             </AlertDialogAction>
           </AlertDialogFooter>

@@ -6,13 +6,13 @@ import { eq, desc } from "drizzle-orm";
 export const DEFAULT_EVENTS: CommunityEvent[] = [
   {
     id: "evt-1",
-    title: "OSSCCU Minihack 2025: Code & Create",
+    title: "OSSCCU Full-Stack Web Bootcamp 2025",
     description:
-      "Join us for an exciting 48-hour minihackathon where open-source enthusiasts collaborate to build impactful community projects, win prizes, and showcase to tech mentors.",
+      "A comprehensive hands-on bootcamp where students master modern web development, TypeScript, Next.js, and automated CI/CD workflows to build production open-source software.",
     date: "March 15, 2025",
-    time: "10:00 AM - 6:00 PM",
-    venue: "Main Auditorium, City University Campus",
-    type: "hackathon",
+    time: "10:00 AM - 4:00 PM",
+    venue: "Main Campus Computer Lab 4",
+    type: "bootcamp",
     status: "upcoming",
     registrationUrl: "#contact",
     bannerImage:
@@ -21,33 +21,33 @@ export const DEFAULT_EVENTS: CommunityEvent[] = [
   },
   {
     id: "evt-2",
-    title: "Spring Semester Open-Source Kickoff",
-    description:
-      "Meet the OSSCCU core maintainers, learn about our active project roadmaps, and find your first 'good first issue' to jumpstart your open-source journey.",
-    date: "January 20, 2025",
-    time: "3:00 PM - 5:30 PM",
-    venue: "CSE Seminar Room 402",
-    type: "meetup",
-    status: "upcoming",
-    registrationUrl: "#contact",
-    bannerImage:
-      "https://images.unsplash.com/photo-1531482615713-2afd69097998?auto=format&fit=crop&w=1200&q=80",
-    createdAt: "2025-01-05T10:00:00.000Z",
-  },
-  {
-    id: "evt-3",
     title: "Git & Open-Source Mastery Workshop",
     description:
-      "Hands-on masterclass covering professional Git workflows, branching strategies, writing clean pull requests, and setting up automated CI/CD GitHub Actions.",
+      "Hands-on masterclass covering professional Git workflows, branching strategies, writing clean pull requests, and contributing to open-source organizations.",
     date: "February 24, 2025",
     time: "2:00 PM - 4:30 PM",
-    venue: "Computer Lab 3",
+    venue: "CSE Lab 3, City University",
     type: "workshop",
     status: "upcoming",
     registrationUrl: "#contact",
     bannerImage:
       "https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=1200&q=80",
     createdAt: "2025-01-15T10:00:00.000Z",
+  },
+  {
+    id: "evt-3",
+    title: "Cloud & DevOps Intensive Bootcamp",
+    description:
+      "Intensive bootcamp focused on Docker, containerization, cloud deployment, and infrastructure orchestration for university student projects.",
+    date: "April 10, 2025",
+    time: "11:00 AM - 3:00 PM",
+    venue: "Campus Auditorium Lab",
+    type: "bootcamp",
+    status: "upcoming",
+    registrationUrl: "#contact",
+    bannerImage:
+      "https://images.unsplash.com/photo-1531482615713-2afd69097998?auto=format&fit=crop&w=1200&q=80",
+    createdAt: "2025-01-05T10:00:00.000Z",
   },
 ];
 
@@ -87,21 +87,19 @@ export const eventService = {
     if (isDbConnected && db) {
       try {
         const rows = await db.select().from(events).orderBy(desc(events.createdAt));
-        if (rows && rows.length > 0) {
-          return rows.map((r) => ({
-            id: r.id,
-            title: r.title,
-            description: r.description,
-            date: r.date,
-            time: r.time || undefined,
-            venue: r.venue || undefined,
-            type: r.type as CommunityEvent["type"],
-            status: r.status as CommunityEvent["status"],
-            registrationUrl: r.registrationUrl || undefined,
-            bannerImage: r.bannerImage || undefined,
-            createdAt: r.createdAt ? r.createdAt.toISOString() : new Date().toISOString(),
-          }));
-        }
+        return rows.map((r) => ({
+          id: r.id,
+          title: r.title,
+          description: r.description,
+          date: r.date,
+          time: r.time || undefined,
+          venue: r.venue || undefined,
+          type: r.type as CommunityEvent["type"],
+          status: r.status as CommunityEvent["status"],
+          registrationUrl: r.registrationUrl || undefined,
+          bannerImage: r.bannerImage || undefined,
+          createdAt: r.createdAt ? r.createdAt.toISOString() : new Date().toISOString(),
+        }));
       } catch (err) {
         console.warn("Drizzle event query failed, falling back to local store:", err);
       }

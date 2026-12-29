@@ -393,13 +393,11 @@ export const projectService = {
     if (isDbConnected && db) {
       try {
         const rows = await db.select().from(projects).orderBy(desc(projects.createdAt));
-        if (rows && rows.length > 0) {
-          return rows.map(mapDbRowToProject).sort((a, b) => {
-            if (a.featured && !b.featured) return -1;
-            if (!a.featured && b.featured) return 1;
-            return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-          });
-        }
+        return rows.map(mapDbRowToProject).sort((a, b) => {
+          if (a.featured && !b.featured) return -1;
+          if (!a.featured && b.featured) return 1;
+          return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+        });
       } catch (err) {
         console.warn("Drizzle project query failed, falling back to local memory:", err);
       }
@@ -428,9 +426,7 @@ export const projectService = {
           .where(eq(projects.status, "approved"))
           .orderBy(desc(projects.createdAt));
 
-        if (rows && rows.length > 0) {
-          return rows.map(mapDbRowToProject);
-        }
+        return rows.map(mapDbRowToProject);
       } catch (err) {
         console.warn("Drizzle approved query failed, using local fallback:", err);
       }
@@ -469,9 +465,7 @@ export const projectService = {
           .where(eq(projects.userId, userId))
           .orderBy(desc(projects.createdAt));
 
-        if (rows && rows.length > 0) {
-          return rows.map(mapDbRowToProject);
-        }
+        return rows.map(mapDbRowToProject);
       } catch (err) {
         console.warn("Drizzle getUserProjects failed, using local fallback:", err);
       }

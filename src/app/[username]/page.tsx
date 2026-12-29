@@ -29,6 +29,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
+import { formatBatch } from "@/lib/validation";
 
 export default function ContributorProfilePage() {
   const params = useParams();
@@ -194,7 +195,7 @@ export default function ContributorProfilePage() {
                     </Badge>
                   ) : (
                     <Badge className="bg-emerald-500/15 text-emerald-300 border border-emerald-500/40 text-xs px-2.5 py-0.5 font-bold">
-                      Verified Member
+                      Community Member
                     </Badge>
                   )}
 
@@ -253,23 +254,16 @@ export default function ContributorProfilePage() {
 
               <div className="space-y-3 text-xs">
                 <div>
-                  <span className="text-muted-foreground block text-[11px] mb-0.5">Student ID</span>
-                  <span className="font-mono text-cyan-300 font-bold bg-primary/10 px-2 py-0.5 rounded border border-primary/20">
-                    {profile.studentId || "Verified Student"}
-                  </span>
-                </div>
-
-                <div>
                   <span className="text-muted-foreground block text-[11px] mb-0.5">Department</span>
                   <span className="text-white font-medium">
-                    {profile.department || "Dept. of Computer Science & Engineering"}
+                    {profile.department || "Computer Science and Engineering"}
                   </span>
                 </div>
 
                 <div>
                   <span className="text-muted-foreground block text-[11px] mb-0.5">Batch</span>
                   <span className="text-slate-300 font-medium">
-                    {profile.batch || "City University"}
+                    {formatBatch(profile.batch, "City University")}
                   </span>
                 </div>
 

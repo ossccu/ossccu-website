@@ -25,7 +25,9 @@ import {
 } from "@/frontend/components/ui/select";
 import { Spinner } from "@/frontend/components/ui/spinner";
 import { toast } from "sonner";
-import { Sparkles, Image as ImageIcon, ShieldAlert, CheckCircle2, UserCheck } from "lucide-react";
+import { Sparkles, Image as ImageIcon, ShieldAlert, CheckCircle2, UserCheck, Upload, X } from "lucide-react";
+import { storageService } from "@/backend/services/storageService";
+import { formatBatch } from "@/lib/validation";
 
 interface ProjectFormDialogProps {
   open: boolean;
@@ -65,6 +67,7 @@ export function ProjectFormDialog({
 }: ProjectFormDialogProps) {
   const { user } = useAuth();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isUploadingCover, setIsUploadingCover] = useState(false);
 
   // Form states
   const [title, setTitle] = useState("");
@@ -107,7 +110,7 @@ export function ProjectFormDialog({
       );
       setTagsString("React, TypeScript, TailwindCSS");
       setAuthorName(user?.name || "");
-      setAuthorRole(user ? `${user.batch || "Student Contributor"}` : "Student Contributor");
+      setAuthorRole(user ? formatBatch(user.batch, "Student Contributor") : "Student Contributor");
       setAuthorGithub(user?.githubUsername || "");
       setAuthorAvatar(user?.avatarUrl || "");
       setGithubUrl("https://github.com/ossccu/");
@@ -324,19 +327,72 @@ export function ProjectFormDialog({
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <Label htmlFor="thumbnail" className="text-xs font-semibold uppercase tracking-wider text-slate-300">
-                Cover Image URL
+                Cover Image (Optional)
               </Label>
-              <span className="text-[11px] text-muted-foreground">Select a tech preset or paste URL</span>
+              <span className="text-[11px] text-muted-foreground">Upload file, paste URL, or choose preset</span>
             </div>
             <div className="flex gap-2">
               <Input
                 id="thumbnail"
                 value={thumbnailUrl}
                 onChange={(e) => setThumbnailUrl(e.target.value)}
-                placeholder="https://..."
+                placeholder="https://... or choose file below"
                 className="bg-background/80 border-primary/30 text-xs font-mono"
               />
+              <label className="cursor-pointer">
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    setIsUploadingCover(true);
+                    try {
+                      const res = await storageService.uploadCoverImage(file);
+                      if (res.success && res.url) {
+                        setThumbnailUrl(res.url);
+                        toast.success("Cover image uploaded successfully!");
+                      } else {
+                        toast.error(res.error || "Failed to upload image.");
+                      }
+                    } catch {
+                      toast.error("Upload failed.");
+                    } finally {
+                      setIsUploadingCover(false);
+                    }
+                  }}
+                />
+                <div className="h-9 px-3 rounded-md bg-primary/10 border border-primary/30 hover:bg-primary/20 text-primary flex items-center gap-1.5 text-xs font-medium transition-colors">
+                  {isUploadingCover ? <Spinner className="w-3.5 h-3.5" /> : <Upload size={14} />}
+                  <span>{isUploadingCover ? "Uploading..." : "Upload File"}</span>
+                </div>
+              </label>
+              {thumbnailUrl && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  onClick={() => setThumbnailUrl("")}
+                  className="h-9 w-9 shrink-0 border-red-500/30 text-red-400 hover:bg-red-500/10"
+                  title="Clear cover image (use fallback gradient)"
+                >
+                  <X size={14} />
+                </Button>
+              )}
             </div>
+
+            {/* Cover Preview */}
+            {thumbnailUrl && (
+              <div className="relative w-full h-28 rounded-lg overflow-hidden border border-primary/20 bg-slate-950 mt-2">
+                <img
+                  src={thumbnailUrl}
+                  alt="Cover preview"
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            )}
+
             {/* Quick Presets */}
             <div className="flex flex-wrap items-center gap-2 pt-1">
               <span className="text-[11px] text-muted-foreground flex items-center gap-1">

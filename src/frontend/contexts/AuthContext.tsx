@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
-import { AuthUser, AuthContextType } from "@/frontend/types/auth";
+import { AuthUser, AuthContextType, SignUpDetails } from "@/frontend/types/auth";
 import { supabase, isSupabaseConfigured } from "@/lib/supabaseClient";
 import { toast } from "sonner";
 
@@ -79,13 +79,14 @@ async function syncAndFetchDbProfile(id: string, email: string, meta?: any): Pro
         body: JSON.stringify({
           id,
           email,
-          name: meta.full_name || meta.name || email.split("@")[0],
+          name: meta.full_name || meta.name || email.split("@")[0].replace(/[0-9]/g, "") || "Member",
+          student_id: meta.student_id || undefined,
           avatar_url: meta.avatar_url || (meta.user_name ? `https://github.com/${meta.user_name}.png` : undefined),
           github_handle: meta.user_name || meta.preferred_username,
           gitlab_handle: meta.gitlab_username,
           role: email.includes("admin") || email.endsWith("@ossccu.org") ? "admin" : "member",
-          department: meta.department || "Dept. of Computer Science & Engineering",
-          batch: meta.batch || "City University Student",
+          department: meta.department || "Computer Science and Engineering",
+          batch: meta.batch || undefined,
         }),
       }).catch(() => null);
     }
@@ -314,15 +315,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signUpWithEmail = useCallback(
-    async (email: string, name: string, password?: string): Promise<{ needsOtp: boolean }> => {
+    async (
+      email: string,
+      details: string | SignUpDetails,
+      password?: string
+    ): Promise<{ needsOtp: boolean }> => {
       const cleanEmail = email.trim().toLowerCase();
+      const parsedDetails: SignUpDetails =
+        typeof details === "string"
+          ? {
+              name: details,
+              studentId: "",
+              batch: "",
+              department: "Computer Science and Engineering",
+              githubUsername: "",
+              password,
+            }
+          : details;
 
-      if (isSupabaseConfigured && supabase && password) {
+      const pwd = parsedDetails.password || password;
+
+      if (isSupabaseConfigured && supabase && pwd) {
         const { data, error } = await supabase.auth.signUp({
           email: cleanEmail,
-          password,
+          password: pwd,
           options: {
-            data: { full_name: name },
+            data: {
+              full_name: parsedDetails.name,
+              student_id: parsedDetails.studentId,
+              batch: parsedDetails.batch,
+              department: parsedDetails.department,
+              user_name: parsedDetails.githubUsername?.replace(/^@/, ""),
+            },
           },
         });
         if (error) {
@@ -338,7 +362,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         // If session exists immediately (e.g. email confirmations turned off in Supabase)
         if (data.session?.user) {
-          const profile = await syncAndFetchDbProfile(data.session.user.id, cleanEmail, { full_name: name });
+          const profile = await syncAndFetchDbProfile(data.session.user.id, cleanEmail, {
+            full_name: parsedDetails.name,
+            student_id: parsedDetails.studentId,
+            batch: parsedDetails.batch,
+            department: parsedDetails.department,
+            user_name: parsedDetails.githubUsername?.replace(/^@/, ""),
+          });
           if (profile) saveLocalUser(profile);
           toast.success("Account created and signed in!");
           return { needsOtp: false };
@@ -349,13 +379,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       // Offline / Local fallback: store temporary draft and return needsOtp = true
       const isAdmin = cleanEmail.includes("admin") || cleanEmail.endsWith("@ossccu.org");
+      const cleanGithub = parsedDetails.githubUsername ? parsedDetails.githubUsername.trim().replace(/^@/, "") : undefined;
       const tempUser: AuthUser = {
         id: `usr-${Date.now().toString(36)}`,
         email: cleanEmail,
-        name: name.trim(),
-        department: "Dept. of Computer Science & Engineering",
-        batch: "City University Contributor",
-        avatarUrl: `https://api.dicebear.com/7.x/identicon/svg?seed=${cleanEmail}`,
+        name: parsedDetails.name.trim(),
+        studentId: parsedDetails.studentId ? parsedDetails.studentId.trim() : undefined,
+        department: parsedDetails.department || "Computer Science and Engineering",
+        batch: parsedDetails.batch || "City University Student",
+        githubUsername: cleanGithub,
+        avatarUrl: cleanGithub
+          ? `https://github.com/${cleanGithub}.png`
+          : `https://api.dicebear.com/7.x/identicon/svg?seed=${cleanEmail}`,
         role: isAdmin ? "admin" : "member",
         isAdmin,
       };
@@ -412,6 +447,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (pendingStr) {
           const parsed = JSON.parse(pendingStr);
           saveLocalUser(parsed);
+
+          // Sync to backend DB so profile immediately exists
+          await fetch("/api/users/sync", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              id: parsed.id,
+              email: parsed.email,
+              name: parsed.name,
+              student_id: parsed.studentId,
+              avatar_url: parsed.avatarUrl,
+              github_handle: parsed.githubUsername,
+              role: parsed.role,
+              department: parsed.department,
+              batch: parsed.batch,
+            }),
+          }).catch(() => null);
+
           sessionStorage.removeItem("ossccu_pending_signup");
           toast.success(`Verification complete! Welcome to OSSCCU, ${parsed.name}.`);
           return true;

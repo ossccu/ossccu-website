@@ -1,205 +1,339 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 import Link from "next/link";
+import { ExternalLink, ChevronLeft, ChevronRight, Users } from "lucide-react";
 import { Button } from "@/frontend/components/ui/button";
-import { Badge } from "@/frontend/components/ui/badge";
-import { Users, Code2, ArrowRight, Sparkles, ExternalLink } from "lucide-react";
 
 interface Contributor {
   id: string;
   name: string;
+  githubHandle: string;
   avatarUrl: string;
-  githubHandle?: string;
-  department: string;
   batch: string;
-  projectCount: number;
+  department: string;
+  profileUrl: string;
+  contributions?: number;
 }
 
 const DEFAULT_CONTRIBUTORS: Contributor[] = [
   {
     id: "c-1",
     name: "Md Shoriful Islam Ashiq",
-    avatarUrl: "https://avatars.githubusercontent.com/u/22385106?v=4",
     githubHandle: "mdsiaofficial",
-    department: "Dept. of Computer Science & Engineering",
+    avatarUrl: "https://avatars.githubusercontent.com/u/22385106?v=4",
     batch: "Batch 60",
-    projectCount: 6,
+    department: "Computer Science and Engineering",
+    profileUrl: "/mdsiaofficial",
+    contributions: 52,
   },
   {
     id: "c-2",
-    name: "Tanvir Ahmed",
-    avatarUrl: "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150&q=80",
-    githubHandle: "tanvir-dev",
-    department: "Dept. of Computer Science & Engineering",
-    batch: "Batch 54",
-    projectCount: 2,
+    name: "Md. Anisur Rahman Anik",
+    githubHandle: "anik-oss",
+    avatarUrl: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80",
+    batch: "Batch 61",
+    department: "Computer Science and Engineering",
+    profileUrl: "/anik-oss",
+    contributions: 24,
   },
   {
     id: "c-3",
-    name: "Nusrat Jahan",
-    avatarUrl: "https://images.unsplash.com/photo-1494790108377-be9c29b29330?auto=format&fit=crop&w=150&q=80",
-    githubHandle: "nusrat-jahan",
-    department: "Dept. of Computer Science & Engineering",
-    batch: "Batch 55",
-    projectCount: 2,
+    name: "MD. Tahsin Ferdous",
+    githubHandle: "tahsin-ferdous",
+    avatarUrl: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80",
+    batch: "Batch 61",
+    department: "Computer Science and Engineering",
+    profileUrl: "/tahsin-ferdous",
+    contributions: 19,
   },
   {
     id: "c-4",
     name: "Rifat Mahmud",
-    avatarUrl: "https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?auto=format&fit=crop&w=150&q=80",
     githubHandle: "rifat-oss",
-    department: "Dept. of Computer Science & Engineering",
+    avatarUrl: "https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?auto=format&fit=crop&w=200&q=80",
     batch: "Batch 56",
-    projectCount: 3,
+    department: "Computer Science and Engineering",
+    profileUrl: "/rifat-oss",
+    contributions: 18,
   },
   {
     id: "c-5",
-    name: "Shahriar Hasan",
-    avatarUrl: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80",
-    githubHandle: "shahriar-iot",
-    department: "Dept. of Computer Science & Engineering",
+    name: "Tanvir Ahmed",
+    githubHandle: "tanvir-dev",
+    avatarUrl: "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80",
     batch: "Batch 54",
-    projectCount: 1,
+    department: "Computer Science and Engineering",
+    profileUrl: "/tanvir-dev",
+    contributions: 15,
   },
   {
     id: "c-6",
-    name: "Fatima Noor",
-    avatarUrl: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80",
-    githubHandle: "fatima-noor",
-    department: "Dept. of Computer Science & Engineering",
-    batch: "Batch 56",
-    projectCount: 1,
+    name: "Foysal Ahammed Sami",
+    githubHandle: "sami-oss",
+    avatarUrl: "https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?auto=format&fit=crop&w=200&q=80",
+    batch: "Batch 62",
+    department: "Computer Science and Engineering",
+    profileUrl: "/sami-oss",
+    contributions: 12,
+  },
+  {
+    id: "c-7",
+    name: "Rahul Roy Nipon",
+    githubHandle: "rahul-roy",
+    avatarUrl: "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=200&q=80",
+    batch: "Batch 63",
+    department: "Computer Science and Engineering",
+    profileUrl: "/rahul-roy",
+    contributions: 10,
   },
 ];
 
 export function ContributorSection() {
   const [contributors, setContributors] = useState<Contributor[]>(DEFAULT_CONTRIBUTORS);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [isPaused, setIsPaused] = useState(false);
+  const timerRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
-    async function loadContributors() {
+    async function load() {
       try {
-        const res = await fetch("/api/users");
+        const res = await fetch("/api/contributors");
         if (res.ok) {
           const data = await res.json();
           if (Array.isArray(data) && data.length > 0) {
-            // merge or replace
-            const mapped: Contributor[] = data.map((u: any, idx: number) => ({
-              id: u.id || `u-${idx}`,
-              name: u.name,
-              avatarUrl: u.avatarUrl || `https://api.dicebear.com/7.x/identicon/svg?seed=${u.email || u.name}`,
-              githubHandle: u.githubHandle,
-              department: u.department || "Computer Science & Engineering",
-              batch: u.batch || "Student Contributor",
-              projectCount: u.projectCount || 1,
-            }));
-            setContributors(mapped);
+            setContributors(data);
           }
         }
-      } catch {
-        // Fallback to defaults
+      } catch (err) {
+        console.debug("Failed to fetch contributors from API, using defaults:", err);
       }
     }
-
-    loadContributors();
+    load();
   }, []);
 
+  const total = contributors.length;
+
+  const handleNext = useCallback(() => {
+    if (total === 0) return;
+    setCurrentIndex((prev) => (prev + 1) % total);
+  }, [total]);
+
+  const handlePrev = useCallback(() => {
+    if (total === 0) return;
+    setCurrentIndex((prev) => (prev - 1 + total) % total);
+  }, [total]);
+
+  // Auto-rotation every 3.5 seconds
+  useEffect(() => {
+    if (isPaused || total <= 1) return;
+
+    timerRef.current = setInterval(() => {
+      handleNext();
+    }, 3500);
+
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, [isPaused, total, handleNext]);
+
   return (
-    <section className="py-20 bg-background/50 relative overflow-hidden">
-      <div className="container">
-        {/* Header */}
-        <div className="max-w-3xl mx-auto text-center mb-12">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-primary/10 border border-primary/30 rounded-full text-primary text-xs font-bold tracking-wider mb-3">
+    <section className="py-24 bg-background/60 relative overflow-hidden">
+      {/* Background ambient lighting */}
+      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[350px] bg-primary/10 rounded-full blur-[140px] pointer-events-none" />
+
+      <div className="container relative z-10">
+        {/* Section Header: Title must be an external link directing to official repository */}
+        <div className="max-w-3xl mx-auto text-center mb-16">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-primary/10 border border-primary/30 rounded-full text-primary text-xs font-bold tracking-wider mb-4">
             <Users size={14} />
-            <span>COMMUNITY CONTRIBUTORS</span>
+            <span>OPEN SOURCE BUILDERS</span>
           </div>
-          <h2 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight mb-3">
-            The Builders of <span className="text-primary">OSSCCU</span>
+
+          <h2 className="text-3xl sm:text-5xl font-extrabold text-white tracking-tight mb-4">
+            <span>The Builders of </span>
+            <span className="text-primary">OSSCCU</span>
           </h2>
+
           <p className="text-foreground/75 text-sm sm:text-base leading-relaxed">
-            Meet the students driving open innovation across City University by authoring repositories,
-            maintaining tools, and contributing code.
+            The community engineers driving open innovation across City University by committing code,
+            authoring tools, and reviewing platform contributions.
           </p>
         </div>
 
-        {/* Contributor Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 mb-12">
-          {contributors.map((c) => (
-            <div
-              key={c.id}
-              className="bg-card/70 border border-primary/20 hover:border-primary/60 rounded-2xl p-5 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_0_20px_rgba(0,217,255,0.15)] flex flex-col justify-between"
-            >
-              <div>
-                <div className="flex items-center gap-3.5 mb-4">
-                  <div className="relative w-12 h-12 rounded-full overflow-hidden border-2 border-primary/30 bg-slate-900 shrink-0">
+        {/* 3D Focused Carousel Viewport */}
+        <div
+          className="relative max-w-4xl mx-auto h-[340px] flex items-center justify-center [perspective:1200px]"
+          onMouseEnter={() => setIsPaused(true)}
+          onMouseLeave={() => setIsPaused(false)}
+        >
+          {contributors.map((c, i) => {
+            // Normalized circular distance from currentIndex
+            let dist = (i - currentIndex + total) % total;
+            if (dist > total / 2) dist -= total;
+
+            const isCenter = dist === 0;
+            const isLeft = dist === -1;
+            const isRight = dist === 1;
+            const isFarLeft = dist === -2;
+            const isFarRight = dist === 2;
+            const isVisible = Math.abs(dist) <= 2;
+
+            if (!isVisible) return null;
+
+            // Compute 3D transformation properties
+            let translateX = 0;
+            let rotateY = 0;
+            let scale = 1;
+            let opacity = 0;
+            let zIndex = 1;
+
+            if (isCenter) {
+              translateX = 0;
+              rotateY = 0;
+              scale = 1.15;
+              opacity = 1;
+              zIndex = 30;
+            } else if (isLeft) {
+              translateX = -170;
+              rotateY = 25;
+              scale = 0.88;
+              opacity = 0.4;
+              zIndex = 15;
+            } else if (isRight) {
+              translateX = 170;
+              rotateY = -25;
+              scale = 0.88;
+              opacity = 0.4;
+              zIndex = 15;
+            } else if (isFarLeft) {
+              translateX = -280;
+              rotateY = 35;
+              scale = 0.7;
+              opacity = 0.15;
+              zIndex = 5;
+            } else if (isFarRight) {
+              translateX = 280;
+              rotateY = -35;
+              scale = 0.7;
+              opacity = 0.15;
+              zIndex = 5;
+            }
+
+            return (
+              <div
+                key={c.id}
+                onClick={() => !isCenter && setCurrentIndex(i)}
+                style={{
+                  transform: `translateX(${translateX}px) scale(${scale}) rotateY(${rotateY}deg)`,
+                  opacity,
+                  zIndex,
+                  transition: "transform 0.5s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.5s ease",
+                }}
+                className={`absolute flex flex-col items-center justify-center cursor-pointer select-none ${
+                  isCenter ? "cursor-default pointer-events-auto" : "hover:opacity-60"
+                }`}
+              >
+                {/* Zero Box Container: Pure round avatar circle with cyber glow */}
+                <div className="relative">
+                  <div
+                    className={`rounded-full overflow-hidden transition-all duration-5 bg-slate-900 ${
+                      isCenter
+                        ? "w-28 h-28 sm:w-36 sm:h-36 border-2 border-primary shadow-[0_0_35px_rgba(0,217,255,0.4)]"
+                        : "w-24 h-24 sm:w-28 sm:h-28 border border-primary/30 shadow-[0_0_15px_rgba(0,217,255,0.15)]"
+                    }`}
+                  >
                     <img
                       src={c.avatarUrl}
                       alt={c.name}
-                      className="w-full h-full object-cover"
-                      onError={(e) => {
-                        (e.target as HTMLElement).style.display = "none";
-                      }}
+                      className="w-full h-full object-cover pointer-events-none"
                     />
                   </div>
-                  <div className="min-w-0">
-                    <h4 className="text-sm font-bold text-white truncate hover:text-primary transition-colors">
-                      {c.name}
-                    </h4>
-                    <p className="text-[11px] text-muted-foreground font-mono truncate">{c.batch}</p>
-                  </div>
                 </div>
 
-                <p className="text-xs text-foreground/70 mb-3 truncate">{c.department}</p>
-
-                <div className="flex items-center gap-2 mb-4">
-                  <Badge className="bg-primary/15 text-primary border border-primary/30 text-[10px] font-mono gap-1">
-                    <Code2 size={11} />
-                    <span>{c.projectCount} {c.projectCount === 1 ? "Project" : "Projects"}</span>
-                  </Badge>
-                </div>
-              </div>
-
-              {c.githubHandle && (
-                <div className="pt-3 border-t border-primary/15 flex items-center justify-between text-xs">
-                  <span className="text-[10px] text-muted-foreground font-mono">
-                    @{c.githubHandle}
-                  </span>
-                  <a
-                    href={`https://github.com/${c.githubHandle}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-primary hover:text-primary/80 transition-colors inline-flex items-center gap-1 text-[11px] font-semibold"
+                {/* Focused Details: Name, Batch, and Profile Link fade DOWN smoothly from behind avatar */}
+                <div
+                  style={{
+                    transition: "all 0.45s cubic-bezier(0.16, 1, 0.3, 1)",
+                    opacity: isCenter ? 1 : 0,
+                    transform: isCenter ? "translateY(0)" : "translateY(-12px)",
+                    pointerEvents: isCenter ? "auto" : "none",
+                  }}
+                  className="mt-3.5 text-center flex flex-col items-center max-w-[220px]"
+                >
+                  <h4 className="text-base sm:text-lg font-bold text-white tracking-wide truncate w-full">
+                    {c.name}
+                  </h4>
+                  <p className="text-xs text-muted-foreground font-mono mt-0.5 truncate w-full">
+                    {c.batch}
+                  </p>
+                  <Link
+                    href={c.profileUrl}
+                    className="inline-flex items-center gap-1.5 text-xs text-primary hover:text-white font-semibold mt-2 px-3 py-1 rounded-full bg-primary/10 hover:bg-primary/20 border border-primary/30 transition-all font-mono shadow-sm"
                   >
-                    <span>Profile</span>
+                    <span>View Profile</span>
                     <ExternalLink size={11} />
-                  </a>
+                  </Link>
                 </div>
-              )}
-            </div>
-          ))}
-
-          {/* Become a Contributor CTA Card */}
-          <div className="bg-gradient-to-br from-primary/10 via-card to-secondary/10 border-2 border-dashed border-primary/40 rounded-2xl p-6 flex flex-col justify-between items-center text-center group hover:border-primary transition-all">
-            <div className="my-auto">
-              <div className="w-12 h-12 rounded-2xl bg-primary/20 border border-primary/40 flex items-center justify-center text-primary mx-auto mb-3 group-hover:scale-110 transition-transform shadow-[0_0_15px_rgba(0,217,255,0.2)]">
-                <Sparkles size={22} />
               </div>
-              <h4 className="text-base font-bold text-white mb-1.5">Become a Contributor</h4>
-              <p className="text-xs text-foreground/75 leading-relaxed mb-4">
-                Have an open-source project or tool? Submit your repository to get featured in the showcase!
-              </p>
-            </div>
+            );
+          })}
+        </div>
 
-            <Button
-              asChild
-              className="w-full bg-primary text-primary-foreground hover:bg-primary/90 font-bold h-9 text-xs neon-button gap-1.5"
-            >
-              <Link href="/projects">
-                <span>Submit Repository</span>
-                <ArrowRight size={13} />
-              </Link>
-            </Button>
+        {/* Carousel Navigation & Indicators */}
+        <div className="flex items-center justify-center gap-4 mt-8">
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={handlePrev}
+            className="rounded-full w-9 h-9 border-primary/30 hover:bg-primary/15 text-primary"
+            title="Previous contributor"
+          >
+            <ChevronLeft size={18} />
+          </Button>
+
+          {/* Dots Indicator */}
+          <div className="flex items-center gap-1.5">
+            {contributors.map((_, dotIdx) => (
+              <button
+                key={dotIdx}
+                type="button"
+                onClick={() => setCurrentIndex(dotIdx)}
+                className={`transition-all rounded-full ${
+                  dotIdx === currentIndex
+                    ? "w-6 h-2 bg-primary shadow-[0_0_10px_rgba(0,217,255,0.5)]"
+                    : "w-2 h-2 bg-slate-700 hover:bg-slate-500"
+                }`}
+                title={`Go to slide ${dotIdx + 1}`}
+              />
+            ))}
           </div>
+
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={handleNext}
+            className="rounded-full w-9 h-9 border-primary/30 hover:bg-primary/15 text-primary"
+            title="Next contributor"
+          >
+            <ChevronRight size={18} />
+          </Button>
+        </div>
+
+        {/* Callout Block: Dedicated Contribute CTA */}
+        <div className="max-w-3xl mx-auto mt-14 p-6 sm:p-7 rounded-2xl bg-slate-900/80 border border-primary/20 backdrop-blur-md flex flex-col sm:flex-row items-center justify-between gap-5 shadow-[0_4px_25px_rgba(0,0,0,0.3)]">
+          <p className="text-sm sm:text-base text-foreground/85 font-medium text-center sm:text-left leading-relaxed">
+            Want to contribute to OSSCCU? We welcome open-source builders of all experience levels.
+          </p>
+          <a
+            href="https://github.com/ossccu/ossccu-website"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="shrink-0 inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:opacity-90 shadow-[0_0_20px_rgba(0,217,255,0.3)] transition-all cursor-pointer"
+          >
+            <span>Contribute Here</span>
+            <ExternalLink size={15} />
+          </a>
         </div>
       </div>
     </section>
