@@ -142,9 +142,7 @@ export const userService = {
     if (isDbConnected && db) {
       try {
         const rows = await db.select().from(users).orderBy(desc(users.createdAt));
-        if (rows.length > 0) {
-          return rows.map(mapDbRowToUserProfile);
-        }
+        return rows.map(mapDbRowToUserProfile);
       } catch (err) {
         console.warn("Drizzle getUsers failed, using memory:", err);
       }
@@ -156,7 +154,7 @@ export const userService = {
     if (isDbConnected && db) {
       try {
         const [row] = await db.select().from(users).where(eq(users.id, id));
-        if (row) return mapDbRowToUserProfile(row);
+        return row ? mapDbRowToUserProfile(row) : null;
       } catch (err) {
         console.warn("Drizzle getUserById failed:", err);
       }
@@ -170,7 +168,7 @@ export const userService = {
     if (isDbConnected && db) {
       try {
         const [row] = await db.select().from(users).where(eq(users.email, clean));
-        if (row) return mapDbRowToUserProfile(row);
+        return row ? mapDbRowToUserProfile(row) : null;
       } catch (err) {
         console.warn("Drizzle getUserByEmail failed:", err);
       }
@@ -184,7 +182,7 @@ export const userService = {
     if (isDbConnected && db) {
       try {
         const [row] = await db.select().from(users).where(eq(users.studentId, clean));
-        if (row) return mapDbRowToUserProfile(row);
+        return row ? mapDbRowToUserProfile(row) : null;
       } catch (err) {
         console.warn("Drizzle getUserByStudentId failed:", err);
       }
@@ -198,7 +196,7 @@ export const userService = {
     if (isDbConnected && db) {
       try {
         const [row] = await db.select().from(users).where(eq(users.githubHandle, clean));
-        if (row) return mapDbRowToUserProfile(row);
+        return row ? mapDbRowToUserProfile(row) : null;
       } catch (err) {
         console.warn("Drizzle getUserByGithubHandle failed:", err);
       }
@@ -222,9 +220,7 @@ export const userService = {
               eq(users.id, clean)
             )
           );
-        if (rows.length > 0) {
-          return mapDbRowToUserProfile(rows[0]);
-        }
+        return rows.length > 0 ? mapDbRowToUserProfile(rows[0]) : null;
       } catch (err) {
         console.warn("Drizzle getUserByUsername failed:", err);
       }
@@ -277,7 +273,7 @@ export const userService = {
 
     if (isDbConnected && db) {
       try {
-        await db
+        const [row] = await db
           .insert(users)
           .values({
             id: userObj.id,
@@ -300,7 +296,10 @@ export const userService = {
               githubHandle: userObj.githubHandle || null,
               gitlabHandle: userObj.gitlabHandle || null,
             },
-          });
+          })
+          .returning();
+        if (row) return mapDbRowToUserProfile(row);
+        return userObj;
       } catch (err) {
         console.warn("Drizzle syncUser failed, updating in-memory:", err);
       }
@@ -342,7 +341,12 @@ export const userService = {
         if (data.department !== undefined) updatePayload.department = data.department;
         if (data.batch !== undefined) updatePayload.batch = data.batch;
 
-        await db.update(users).set(updatePayload).where(eq(users.id, userId));
+        const [updated] = await db
+          .update(users)
+          .set(updatePayload)
+          .where(eq(users.id, userId))
+          .returning();
+        return updated ? mapDbRowToUserProfile(updated) : null;
       } catch (err) {
         console.warn("Drizzle updateUser failed:", err);
       }

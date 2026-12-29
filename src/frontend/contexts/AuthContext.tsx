@@ -354,6 +354,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           throw error;
         }
 
+        // Supabase returns a user with empty identities (and sends NO email) when the email already exists in auth.users
+        if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+          const msg =
+            "This email is already registered in authentication. Please sign in, or delete it from Supabase Authentication -> Users before re-registering.";
+          toast.error(msg);
+          throw new Error(msg);
+        }
+
         // If user is returned and session is empty, email verification is required
         if (data.user && !data.session) {
           toast.info("A 6-digit confirmation code has been sent to your email!");
