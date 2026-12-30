@@ -48,7 +48,7 @@ export default function ContributorProfilePage() {
       try {
         setIsLoading(true);
         // 1. Fetch user profile
-        const userRes = await fetch(`/api/users/${username}`);
+        const userRes = await fetch(`/api/users/${encodeURIComponent(username)}`);
         if (!userRes.ok) {
           setProfile(null);
           setIsLoading(false);

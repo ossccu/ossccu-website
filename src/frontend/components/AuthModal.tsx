@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useAuth } from "@/frontend/contexts/AuthContext";
 import {
   Dialog,
@@ -18,15 +18,17 @@ import {
   Github,
   Sparkles,
   Mail,
+  MailCheck,
   Lock,
   User,
   ShieldCheck,
-  KeyRound,
   ArrowLeft,
   IdCard,
   GraduationCap,
   Building2,
   AlertCircle,
+  CheckCircle2,
+  RefreshCw,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -59,13 +61,15 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
     signInWithOAuth,
     signInWithEmail,
     signUpWithEmail,
-    verifyEmailOtp,
+    resendVerificationEmail,
     signInWithDemo,
   } = useAuth();
 
   const [activeTab, setActiveTab] = useState<"signin" | "signup">("signin");
-  const [step, setStep] = useState<"credentials" | "otp">("credentials");
+  const [step, setStep] = useState<"credentials" | "verify_email">("credentials");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isResending, setIsResending] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
   const [validationError, setValidationError] = useState<string | null>(null);
 
   // Form states
@@ -76,10 +80,17 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
   const [batch, setBatch] = useState("");
   const [department, setDepartment] = useState<string>(UNIVERSITY_DEPARTMENTS[0]);
   const [githubUsername, setGithubUsername] = useState("");
-  const [otpCode, setOtpCode] = useState("");
   const [nameError, setNameError] = useState<string | null>(null);
   const [studentIdError, setStudentIdError] = useState<string | null>(null);
   const [batchError, setBatchError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setResendCooldown((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [resendCooldown]);
 
   const handleOAuth = async (provider: "github" | "gitlab") => {
     try {
@@ -188,7 +199,8 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
         });
 
         if (res.needsOtp) {
-          setStep("otp");
+          setStep("verify_email");
+          setResendCooldown(30);
         } else {
           onOpenChange(false);
         }
@@ -200,23 +212,16 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
     }
   };
 
-  const handleVerifyOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (otpCode.trim().length !== 6) {
-      toast.error("Please enter the 6-digit verification code.");
-      return;
-    }
-
+  const handleResendEmail = async () => {
+    if (resendCooldown > 0 || isResending) return;
     try {
-      setIsSubmitting(true);
-      const success = await verifyEmailOtp(email, otpCode);
-      if (success) {
-        setStep("credentials");
-        setOtpCode("");
-        onOpenChange(false);
+      setIsResending(true);
+      const sent = await resendVerificationEmail(email);
+      if (sent) {
+        setResendCooldown(30);
       }
     } finally {
-      setIsSubmitting(false);
+      setIsResending(false);
     }
   };
 
@@ -228,7 +233,6 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
   const resetModal = (openState: boolean) => {
     if (!openState) {
       setStep("credentials");
-      setOtpCode("");
       setValidationError(null);
       setNameError(null);
       setStudentIdError(null);
@@ -241,15 +245,21 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
     <Dialog open={open} onOpenChange={resetModal}>
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto w-full p-6 sm:p-7 bg-card/95 border-primary/30 text-foreground backdrop-blur-xl shadow-2xl rounded-2xl">
         <DialogHeader className="text-center sm:text-center">
-          <div className="w-12 h-12 rounded-xl bg-primary/10 border border-primary/30 flex items-center justify-center text-primary mx-auto mb-2 shadow-[0_0_20px_rgba(0,217,255,0.2)]">
-            {step === "otp" ? <KeyRound size={22} /> : <Sparkles size={22} />}
+          <div
+            className={`w-12 h-12 rounded-xl flex items-center justify-center mx-auto mb-2 ${
+              step === "verify_email"
+                ? "bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 shadow-[0_0_24px_rgba(16,185,129,0.25)]"
+                : "bg-primary/10 border border-primary/30 text-primary shadow-[0_0_20px_rgba(0,217,255,0.2)]"
+            }`}
+          >
+            {step === "verify_email" ? <MailCheck size={24} /> : <Sparkles size={22} />}
           </div>
           <DialogTitle className="text-2xl font-bold text-white tracking-tight">
-            {step === "otp" ? "Verify Your Email" : "Member Access Portal"}
+            {step === "verify_email" ? "Check Your Email" : "Member Access Portal"}
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
-            {step === "otp"
-              ? `We've sent a 6-digit confirmation code to ${email}`
+            {step === "verify_email"
+              ? "Your account has been created! Please confirm your email address to activate it."
               : "Sign in to submit repositories, manage your contributor portfolio, and track review status."}
           </DialogDescription>
         </DialogHeader>
@@ -261,51 +271,83 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
           </div>
         )}
 
-        {step === "otp" ? (
-          <form onSubmit={handleVerifyOtp} className="space-y-4 mt-3">
-            <div className="space-y-2">
-              <Label htmlFor="otp-input" className="text-xs text-slate-300">
-                6-Digit Security Code
-              </Label>
-              <Input
-                id="otp-input"
-                type="text"
-                maxLength={6}
-                value={otpCode}
-                onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ""))}
-                placeholder="123456"
-                className="text-center text-2xl font-mono tracking-widest bg-background/80 border-primary/30 h-12"
-                autoFocus
-                required
-              />
-              <p className="text-[11px] text-muted-foreground text-center">
-                Testing offline? Use code <span className="font-mono text-primary font-bold">123456</span>
-              </p>
+        {step === "verify_email" ? (
+          <div className="space-y-4 mt-2">
+            {/* Recipient Email Callout */}
+            <div className="p-3.5 rounded-xl bg-background/80 border border-emerald-500/25 flex items-center gap-3">
+              <div className="w-9 h-9 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 shrink-0">
+                <Mail size={16} />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[11px] uppercase tracking-wider text-muted-foreground font-mono">
+                  Verification link sent to
+                </p>
+                <p className="text-sm font-semibold text-white truncate">{email}</p>
+              </div>
             </div>
 
+            {/* Next Steps */}
+            <div className="p-4 rounded-xl bg-background/60 border border-primary/15 space-y-2.5 text-xs text-slate-300">
+              <div className="flex items-start gap-2.5">
+                <CheckCircle2 size={14} className="text-emerald-400 shrink-0 mt-0.5" />
+                <span>Open the confirmation email in your inbox.</span>
+              </div>
+              <div className="flex items-start gap-2.5">
+                <CheckCircle2 size={14} className="text-emerald-400 shrink-0 mt-0.5" />
+                <span>Click the verification link inside to activate your account.</span>
+              </div>
+              <div className="flex items-start gap-2.5">
+                <CheckCircle2 size={14} className="text-emerald-400 shrink-0 mt-0.5" />
+                <span>Return to OSSCCU and sign in with your email and password.</span>
+              </div>
+            </div>
+
+            <p className="text-[11px] text-muted-foreground text-center leading-relaxed">
+              Didn&apos;t receive the email? Please check your <span className="text-slate-300 font-medium">Spam</span> or <span className="text-slate-300 font-medium">Junk</span> folder, or resend it below.
+            </p>
+
+            {/* Primary CTA */}
             <Button
-              type="submit"
-              disabled={isSubmitting || otpCode.length !== 6}
-              className="w-full bg-primary text-primary-foreground hover:bg-primary/90 font-bold h-10 text-xs tracking-wider neon-button"
+              type="button"
+              onClick={() => {
+                setActiveTab("signin");
+                setStep("credentials");
+                setValidationError(null);
+              }}
+              className="w-full bg-primary text-primary-foreground hover:bg-primary/90 font-bold h-10 text-xs tracking-wider neon-button gap-2"
             >
-              {isSubmitting ? (
-                <>
-                  <Spinner className="size-4 mr-2" />
-                  <span>Verifying...</span>
-                </>
-              ) : (
-                "Verify & Continue"
-              )}
+              <ArrowLeft size={14} />
+              <span>Back to Sign In</span>
             </Button>
 
-            <button
-              type="button"
-              onClick={() => setStep("credentials")}
-              className="w-full text-center text-xs text-muted-foreground hover:text-white flex items-center justify-center gap-1.5 transition-colors pt-2"
-            >
-              <ArrowLeft size={13} /> Back to Sign In
-            </button>
-          </form>
+            {/* Secondary Actions */}
+            <div className="grid grid-cols-2 gap-2.5">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleResendEmail}
+                disabled={isResending || resendCooldown > 0}
+                className="h-9 border-primary/30 text-xs gap-1.5"
+              >
+                {isResending ? (
+                  <Spinner className="size-3.5" />
+                ) : (
+                  <RefreshCw size={13} />
+                )}
+                <span>
+                  {resendCooldown > 0 ? `Resend (${resendCooldown}s)` : "Resend Email"}
+                </span>
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => resetModal(false)}
+                className="h-9 text-xs text-muted-foreground hover:text-white"
+              >
+                Close
+              </Button>
+            </div>
+          </div>
         ) : (
           <>
             {/* OAuth Buttons: GitHub & GitLab */}

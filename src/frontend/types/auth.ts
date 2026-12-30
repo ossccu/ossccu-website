@@ -70,6 +70,7 @@ export interface AuthContextType {
     password?: string
   ) => Promise<{ needsOtp: boolean }>;
   verifyEmailOtp: (email: string, token: string) => Promise<boolean>;
+  resendVerificationEmail: (email: string) => Promise<boolean>;
   updateUserProfile: (data: Partial<AuthUser>) => Promise<void>;
   toggleBookmark: (projectId: string) => Promise<void>;
   togglePinnedProject: (projectId: string) => Promise<void>;

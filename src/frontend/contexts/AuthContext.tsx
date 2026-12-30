@@ -138,89 +138,104 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // Initialize auth state
   useEffect(() => {
     let mounted = true;
+    let unsubscribe: (() => void) | undefined;
 
-    async function initAuth() {
-      if (isSupabaseConfigured && supabase) {
-        try {
-          const {
-            data: { session },
-          } = await supabase.auth.getSession();
-
-          if (session?.user && mounted) {
-            const raw = session.user;
-            const meta = raw.user_metadata || {};
-            const email = raw.email || "";
-
-            // Fetch latest DB profile
-            const dbUser = await syncAndFetchDbProfile(raw.id, email, meta);
-            if (dbUser && mounted) {
-              saveLocalUser(dbUser);
-              setIsLoading(false);
-              return;
-            }
-
-            const fallback: AuthUser = {
-              id: raw.id,
-              email,
-              name: meta.full_name || meta.name || email.split("@")[0],
-              avatarUrl: meta.avatar_url || (meta.user_name ? `https://github.com/${meta.user_name}.png` : undefined),
-              githubUsername: meta.user_name || meta.preferred_username,
-              department: meta.department || "Dept. of Computer Science & Engineering",
-              batch: meta.batch || "City University Student",
-              role: (email.includes("admin") || email.endsWith("@ossccu.org") || Boolean(meta.is_admin)) ? "admin" : "member",
-              isAdmin: (email.includes("admin") || email.endsWith("@ossccu.org") || Boolean(meta.is_admin)),
-            };
-            saveLocalUser(fallback);
-            setIsLoading(false);
-            return;
-          }
-        } catch (err) {
-          console.warn("Supabase auth check failed:", err);
-        }
-
-        // Listen for auth changes
-        const {
-          data: { subscription },
-        } = supabase.auth.onAuthStateChange(async (_event, session) => {
-          if (session?.user) {
-            const raw = session.user;
-            const meta = raw.user_metadata || {};
-            const email = raw.email || "";
-
-            const dbUser = await syncAndFetchDbProfile(raw.id, email, meta);
-            if (dbUser) {
-              saveLocalUser(dbUser);
-            } else {
-              const fallback: AuthUser = {
-                id: raw.id,
-                email,
-                name: meta.full_name || meta.name || email.split("@")[0],
-                avatarUrl: meta.avatar_url,
-                githubUsername: meta.user_name || meta.preferred_username,
-                department: meta.department || "Dept. of Computer Science & Engineering",
-                batch: meta.batch || "City University Student",
-                role: (email.includes("admin") || email.endsWith("@ossccu.org") || Boolean(meta.is_admin)) ? "admin" : "member",
-                isAdmin: (email.includes("admin") || email.endsWith("@ossccu.org") || Boolean(meta.is_admin)),
-              };
-              saveLocalUser(fallback);
-            }
-          } else {
-            saveLocalUser(null);
-          }
-        });
-
-        return () => subscription.unsubscribe();
-      }
-
-      // Local storage fallback for demo / offline mode
+    const restoreDemoUserFromStorage = (demoOnly = false) => {
       try {
         const stored = localStorage.getItem(LOCAL_STORAGE_AUTH_KEY);
         if (stored && mounted) {
-          const parsed = JSON.parse(stored);
-          setUser(parsed);
+          const parsed = JSON.parse(stored) as AuthUser;
+          if (parsed?.id && (!demoOnly || parsed.id.startsWith("usr-demo-"))) {
+            setUser(parsed);
+            return true;
+          }
+          if (demoOnly) {
+            localStorage.removeItem(LOCAL_STORAGE_AUTH_KEY);
+          }
         }
       } catch (err) {
         console.error("Local auth storage read error:", err);
+      }
+      return false;
+    };
+
+    async function initAuth() {
+      try {
+        if (isSupabaseConfigured && supabase) {
+          const {
+            data: { subscription },
+          } = supabase.auth.onAuthStateChange(async (event, session) => {
+            if (!mounted) return;
+            if (session?.user) {
+              const raw = session.user;
+              const meta = raw.user_metadata || {};
+              const email = raw.email || "";
+
+              const dbUser = await syncAndFetchDbProfile(raw.id, email, meta);
+              if (!mounted) return;
+              if (dbUser) {
+                saveLocalUser(dbUser);
+              } else {
+                const fallback: AuthUser = {
+                  id: raw.id,
+                  email,
+                  name: meta.full_name || meta.name || email.split("@")[0],
+                  avatarUrl: meta.avatar_url,
+                  githubUsername: meta.user_name || meta.preferred_username,
+                  department: meta.department || "Computer Science and Engineering",
+                  batch: meta.batch || undefined,
+                  role: (email.includes("admin") || email.endsWith("@ossccu.org") || Boolean(meta.is_admin)) ? "admin" : "member",
+                  isAdmin: (email.includes("admin") || email.endsWith("@ossccu.org") || Boolean(meta.is_admin)),
+                };
+                saveLocalUser(fallback);
+              }
+            } else if (event === "SIGNED_OUT") {
+              saveLocalUser(null);
+            }
+          });
+          unsubscribe = () => subscription.unsubscribe();
+
+          try {
+            const {
+              data: { session },
+            } = await supabase.auth.getSession();
+
+            if (session?.user && mounted) {
+              const raw = session.user;
+              const meta = raw.user_metadata || {};
+              const email = raw.email || "";
+
+              const dbUser = await syncAndFetchDbProfile(raw.id, email, meta);
+              if (!mounted) return;
+              if (dbUser) {
+                saveLocalUser(dbUser);
+              } else {
+                const fallback: AuthUser = {
+                  id: raw.id,
+                  email,
+                  name: meta.full_name || meta.name || email.split("@")[0],
+                  avatarUrl: meta.avatar_url || (meta.user_name ? `https://github.com/${meta.user_name}.png` : undefined),
+                  githubUsername: meta.user_name || meta.preferred_username,
+                  department: meta.department || "Computer Science and Engineering",
+                  batch: meta.batch || undefined,
+                  role: (email.includes("admin") || email.endsWith("@ossccu.org") || Boolean(meta.is_admin)) ? "admin" : "member",
+                  isAdmin: (email.includes("admin") || email.endsWith("@ossccu.org") || Boolean(meta.is_admin)),
+                };
+                saveLocalUser(fallback);
+              }
+              return;
+            }
+          } catch (err) {
+            console.warn("Supabase auth check failed:", err);
+          }
+
+          // No active Supabase session: preserve local Demo Admin / Contributor session if present
+          restoreDemoUserFromStorage(true);
+          return;
+        }
+
+        // Local storage fallback for demo / offline mode
+        restoreDemoUserFromStorage();
       } finally {
         if (mounted) setIsLoading(false);
       }
@@ -230,6 +245,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       mounted = false;
+      if (unsubscribe) unsubscribe();
     };
   }, []);
 
@@ -340,6 +356,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           email: cleanEmail,
           password: pwd,
           options: {
+            emailRedirectTo: typeof window !== "undefined" ? window.location.origin : undefined,
             data: {
               full_name: parsedDetails.name,
               student_id: parsedDetails.studentId,
@@ -357,14 +374,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         // Supabase returns a user with empty identities (and sends NO email) when the email already exists in auth.users
         if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
           const msg =
-            "This email is already registered in authentication. Please sign in, or delete it from Supabase Authentication -> Users before re-registering.";
+            "An account with this email already exists. Please sign in instead, or contact an administrator if you need help.";
           toast.error(msg);
           throw new Error(msg);
         }
 
         // If user is returned and session is empty, email verification is required
         if (data.user && !data.session) {
-          toast.info("A 6-digit confirmation code has been sent to your email!");
+          toast.success("Verification email sent! Please check your inbox to confirm your account.");
           return { needsOtp: true };
         }
 
@@ -406,11 +423,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (typeof window !== "undefined") {
         sessionStorage.setItem("ossccu_pending_signup", JSON.stringify(tempUser));
       }
-      toast.info("Please enter the verification code sent to your email (Demo Code: 123456)");
+      toast.info("Please check your email inbox to confirm your account (Demo Mode).");
       return { needsOtp: true };
     },
     []
   );
+
+  const resendVerificationEmail = useCallback(async (email: string): Promise<boolean> => {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail) {
+      toast.error("Missing email address.");
+      return false;
+    }
+
+    if (isSupabaseConfigured && supabase) {
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email: cleanEmail,
+        options: {
+          emailRedirectTo: typeof window !== "undefined" ? window.location.origin : undefined,
+        },
+      });
+      if (error) {
+        toast.error(error.message || "Could not resend verification email.");
+        return false;
+      }
+      toast.success("Verification email resent! Please check your inbox and spam folder.");
+      return true;
+    }
+
+    toast.success("Verification email resent (Demo Mode).");
+    return true;
+  }, []);
 
   const verifyEmailOtp = useCallback(async (email: string, token: string): Promise<boolean> => {
     const cleanEmail = email.trim().toLowerCase();
@@ -575,6 +619,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     signInWithEmail,
     signUpWithEmail,
     verifyEmailOtp,
+    resendVerificationEmail,
     updateUserProfile,
     toggleBookmark,
     togglePinnedProject,

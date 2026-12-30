@@ -185,13 +185,13 @@ export default function OnboardingPage() {
         <div className="text-center mb-8">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/10 border border-primary/30 text-primary text-xs font-semibold uppercase tracking-wider mb-3">
             <Sparkles size={14} />
-            <span>Complete Registration</span>
+            <span>One Last Step</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-            City University Verification
+            Complete Your Profile
           </h1>
           <p className="text-sm text-foreground/70 mt-2">
-            Link your academic credentials to unlock project publishing, bookmarks, and developer showcase.
+            Please fill in these details to complete your profile and unlock project publishing, bookmarks, and the developer showcase.
           </p>
         </div>
 
@@ -360,7 +360,7 @@ export default function OnboardingPage() {
                 </>
               ) : (
                 <>
-                  <span>Complete Registration</span>
+                  <span>Save &amp; Complete Profile</span>
                   <ArrowRight size={16} />
                 </>
               )}

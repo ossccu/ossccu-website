@@ -184,16 +184,6 @@ export function Navbar({ onOpenSubmitModal }: NavbarProps) {
                     </Link>
                   </DropdownMenuItem>
 
-                  {onOpenSubmitModal && (
-                    <DropdownMenuItem
-                      onClick={onOpenSubmitModal}
-                      className="cursor-pointer text-xs focus:bg-primary/15 focus:text-primary py-1.5 gap-2"
-                    >
-                      <PlusCircle size={15} />
-                      <span>Submit New Project</span>
-                    </DropdownMenuItem>
-                  )}
-
                   {isAdmin && (
                     <DropdownMenuItem asChild className="cursor-pointer text-xs focus:bg-primary/15 focus:text-primary">
                       <Link href="/admin" className="flex items-center gap-2 w-full py-1.5">

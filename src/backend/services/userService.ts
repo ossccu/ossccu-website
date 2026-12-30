@@ -1,6 +1,6 @@
 import { db, isDbConnected } from "@/database";
 import { users } from "@/database/schema";
-import { eq, desc, or } from "drizzle-orm";
+import { eq, desc, or, sql } from "drizzle-orm";
 import { ExecutiveRole } from "@/frontend/types/auth";
 
 export interface UserProfile {
@@ -167,7 +167,10 @@ export const userService = {
     const clean = email.toLowerCase().trim();
     if (isDbConnected && db) {
       try {
-        const [row] = await db.select().from(users).where(eq(users.email, clean));
+        const [row] = await db
+          .select()
+          .from(users)
+          .where(sql`lower(${users.email}) = ${clean}`);
         return row ? mapDbRowToUserProfile(row) : null;
       } catch (err) {
         console.warn("Drizzle getUserByEmail failed:", err);
@@ -181,7 +184,10 @@ export const userService = {
     const clean = studentId.toLowerCase().trim();
     if (isDbConnected && db) {
       try {
-        const [row] = await db.select().from(users).where(eq(users.studentId, clean));
+        const [row] = await db
+          .select()
+          .from(users)
+          .where(sql`lower(${users.studentId}) = ${clean}`);
         return row ? mapDbRowToUserProfile(row) : null;
       } catch (err) {
         console.warn("Drizzle getUserByStudentId failed:", err);
@@ -195,7 +201,10 @@ export const userService = {
     const clean = githubHandle.toLowerCase().trim().replace(/^@/, "");
     if (isDbConnected && db) {
       try {
-        const [row] = await db.select().from(users).where(eq(users.githubHandle, clean));
+        const [row] = await db
+          .select()
+          .from(users)
+          .where(sql`lower(${users.githubHandle}) = ${clean}`);
         return row ? mapDbRowToUserProfile(row) : null;
       } catch (err) {
         console.warn("Drizzle getUserByGithubHandle failed:", err);
@@ -206,7 +215,7 @@ export const userService = {
   },
 
   async getUserByUsername(username: string): Promise<UserProfile | null> {
-    const clean = username.toLowerCase().trim().replace(/^@/, "");
+    const clean = decodeURIComponent(username).toLowerCase().trim().replace(/^@/, "");
 
     if (isDbConnected && db) {
       try {
@@ -215,9 +224,10 @@ export const userService = {
           .from(users)
           .where(
             or(
-              eq(users.githubHandle, clean),
-              eq(users.gitlabHandle, clean),
-              eq(users.id, clean)
+              sql`lower(${users.githubHandle}) = ${clean}`,
+              sql`lower(${users.gitlabHandle}) = ${clean}`,
+              sql`lower(${users.id}) = ${clean}`,
+              sql`lower(replace(${users.name}, ' ', '-')) = ${clean}`
             )
           );
         return rows.length > 0 ? mapDbRowToUserProfile(rows[0]) : null;
@@ -291,10 +301,14 @@ export const userService = {
           .onConflictDoUpdate({
             target: users.id,
             set: {
-              email: userObj.email,
-              avatarUrl: userObj.avatarUrl || null,
-              githubHandle: userObj.githubHandle || null,
-              gitlabHandle: userObj.gitlabHandle || null,
+              email: userObj.email.toLowerCase().trim(),
+              name: sql`coalesce(nullif(${users.name}, ''), excluded.name)`,
+              studentId: sql`coalesce(nullif(${users.studentId}, ''), excluded.student_id)`,
+              batch: sql`coalesce(nullif(nullif(${users.batch}, ''), 'City University Student'), excluded.batch)`,
+              department: sql`coalesce(nullif(nullif(${users.department}, ''), 'City University'), excluded.department)`,
+              avatarUrl: sql`coalesce(nullif(${users.avatarUrl}, ''), excluded.avatar_url)`,
+              githubHandle: sql`coalesce(nullif(${users.githubHandle}, ''), excluded.github_handle)`,
+              gitlabHandle: sql`coalesce(nullif(${users.gitlabHandle}, ''), excluded.gitlab_handle)`,
             },
           })
           .returning();

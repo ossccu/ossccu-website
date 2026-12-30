@@ -109,24 +109,40 @@ CREATE POLICY "Allow authenticated user upsert own profile"
 -- 4. SQL Trigger: Synchronize Supabase auth.users to public.users
 -- -------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.handle_new_user()
-RETURNS TRIGGER AS $$
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
 BEGIN
-  INSERT INTO public.users (id, email, name, avatar_url, github_handle, role)
+  INSERT INTO public.users (id, email, name, student_id, batch, department, avatar_url, github_handle, role)
   VALUES (
-    new.id::text,
-    new.email,
-    COALESCE(new.raw_user_meta_data->>'full_name', split_part(new.email, '@', 1)),
-    COALESCE(new.raw_user_meta_data->>'avatar_url', ''),
-    COALESCE(new.raw_user_meta_data->>'user_name', ''),
+    NEW.id::text,
+    lower(trim(NEW.email)),
+    COALESCE(
+      NULLIF(trim(NEW.raw_user_meta_data->>'full_name'), ''),
+      NULLIF(trim(NEW.raw_user_meta_data->>'name'), ''),
+      NULLIF(regexp_replace(split_part(NEW.email, '@', 1), '[0-9]', '', 'g'), ''),
+      'Member'
+    ),
+    NULLIF(trim(NEW.raw_user_meta_data->>'student_id'), ''),
+    NULLIF(trim(NEW.raw_user_meta_data->>'batch'), ''),
+    NULLIF(trim(NEW.raw_user_meta_data->>'department'), ''),
+    NULLIF(trim(NEW.raw_user_meta_data->>'avatar_url'), ''),
+    NULLIF(trim(NEW.raw_user_meta_data->>'user_name'), ''),
     'member'
   )
   ON CONFLICT (id) DO UPDATE
   SET email = EXCLUDED.email,
       name = EXCLUDED.name,
-      avatar_url = EXCLUDED.avatar_url;
+      student_id = COALESCE(EXCLUDED.student_id, public.users.student_id),
+      batch = COALESCE(EXCLUDED.batch, public.users.batch),
+      department = COALESCE(EXCLUDED.department, public.users.department),
+      avatar_url = COALESCE(EXCLUDED.avatar_url, public.users.avatar_url),
+      github_handle = COALESCE(EXCLUDED.github_handle, public.users.github_handle);
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$;
 
 DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 CREATE TRIGGER on_auth_user_created
