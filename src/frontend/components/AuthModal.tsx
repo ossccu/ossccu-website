@@ -595,28 +595,30 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
               </form>
             </Tabs>
 
-            {/* Quick Demo Logins for Fast Local Testing */}
-            <div className="mt-4 pt-3 border-t border-primary/20 text-center">
-              <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-mono mb-2">
-                Instant Test Profiles (Local Dev)
-              </p>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleDemoLogin("contributor")}
-                  className="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 transition-all flex items-center justify-center gap-1.5"
-                >
-                  <User size={13} /> Demo Contributor
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDemoLogin("admin")}
-                  className="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary border border-primary/30 transition-all flex items-center justify-center gap-1.5"
-                >
-                  <ShieldCheck size={13} /> Demo Admin
-                </button>
+            {/* Quick Demo Logins for Fast Local Testing (Development Only) */}
+            {process.env.NODE_ENV === "development" && (
+              <div className="mt-4 pt-3 border-t border-primary/20 text-center">
+                <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-mono mb-2">
+                  Instant Test Profiles (Local Dev)
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleDemoLogin("contributor")}
+                    className="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 transition-all flex items-center justify-center gap-1.5"
+                  >
+                    <User size={13} /> Demo Contributor
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDemoLogin("admin")}
+                    className="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary border border-primary/30 transition-all flex items-center justify-center gap-1.5"
+                  >
+                    <ShieldCheck size={13} /> Demo Admin
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
           </>
         )}
       </DialogContent>

@@ -317,11 +317,15 @@ async function seed() {
   try {
     console.log("📡 Connected to PostgreSQL database. Seeding data...");
 
-    // Seed users
-    for (const u of SEED_USERS) {
-      await db.insert(users).values(u).onConflictDoNothing();
+    // Seed demo users (development only)
+    if (process.env.NODE_ENV !== "production") {
+      for (const u of SEED_USERS) {
+        await db.insert(users).values(u).onConflictDoNothing();
+      }
+      console.log(`✅ Seeded ${SEED_USERS.length} demo community users (dev mode)`);
+    } else {
+      console.log("⏭️  Skipping demo users in production environment");
     }
-    console.log(`✅ Seeded ${SEED_USERS.length} core community users`);
 
     // Seed projects
     for (const p of SEED_PROJECTS) {

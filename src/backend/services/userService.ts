@@ -260,9 +260,7 @@ export const userService = {
     department?: string;
     batch?: string;
   }): Promise<UserProfile> {
-    const role =
-      data.role ||
-      (data.email.includes("admin") || data.email.endsWith("@ossccu.org") ? "admin" : "member");
+    const role = data.role === "admin" ? "admin" : "member";
 
     const userObj: UserProfile = {
       id: data.id,
