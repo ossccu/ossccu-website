@@ -4,7 +4,7 @@ dotenv.config({ path: ".env" });
 
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
-import { projects, events, users } from "./schema";
+import { projects, events } from "./schema";
 
 const connectionString = process.env.DATABASE_URL || process.env.POSTGRES_URL || "";
 
@@ -134,7 +134,6 @@ const SEED_PROJECTS = [
     demoUrl: "https://study.ossccu.org",
     featured: true,
     status: "approved",
-    userEmail: "contributor@ossccu.org",
   },
   {
     title: "Code Collab IDE",
@@ -153,7 +152,6 @@ const SEED_PROJECTS = [
     demoUrl: "https://collab.ossccu.org",
     featured: true,
     status: "approved",
-    userEmail: "contributor@ossccu.org",
   },
   {
     title: "OSS Impact Dashboard",
@@ -172,7 +170,6 @@ const SEED_PROJECTS = [
     demoUrl: "https://dashboard.ossccu.org",
     featured: true,
     status: "approved",
-    userEmail: "admin@ossccu.org",
   },
   {
     title: "Campus IoT Node & Lab Sensor",
@@ -272,31 +269,6 @@ const SEED_EVENTS = [
   },
 ];
 
-const SEED_USERS = [
-  {
-    id: "usr-demo-admin",
-    email: "admin@ossccu.org",
-    name: "Rifat Mahmud",
-    avatarUrl:
-      "https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?auto=format&fit=crop&w=150&q=80",
-    githubHandle: "rifat-oss",
-    role: "admin",
-    department: "Computer Science & Engineering",
-    batch: "Executive Board",
-  },
-  {
-    id: "usr-demo-contributor",
-    email: "contributor@ossccu.org",
-    name: "Tanvir Ahmed",
-    avatarUrl:
-      "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150&q=80",
-    githubHandle: "tanvir-dev",
-    role: "student",
-    department: "Computer Science & Engineering",
-    batch: "Batch 54",
-  },
-];
-
 async function seed() {
   console.log("🌱 OSSCCU Database Seeder starting...");
 
@@ -316,16 +288,6 @@ async function seed() {
 
   try {
     console.log("📡 Connected to PostgreSQL database. Seeding data...");
-
-    // Seed demo users (development only)
-    if (process.env.NODE_ENV !== "production") {
-      for (const u of SEED_USERS) {
-        await db.insert(users).values(u).onConflictDoNothing();
-      }
-      console.log(`✅ Seeded ${SEED_USERS.length} demo community users (dev mode)`);
-    } else {
-      console.log("⏭️  Skipping demo users in production environment");
-    }
 
     // Seed projects
     for (const p of SEED_PROJECTS) {

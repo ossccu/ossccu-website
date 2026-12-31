@@ -10,6 +10,7 @@ import { Project, ProjectInput, ProjectStatus } from "@/frontend/types/project";
 import { CommunityEvent, CommunityEventInput } from "@/frontend/types/event";
 import { ExecutiveRole } from "@/frontend/types/auth";
 import { ProjectFormDialog } from "@/frontend/components/ProjectFormDialog";
+import { CommitteeManager } from "@/frontend/components/admin/CommitteeManager";
 import { Button } from "@/frontend/components/ui/button";
 import { Input } from "@/frontend/components/ui/input";
 import { Badge } from "@/frontend/components/ui/badge";
@@ -63,12 +64,13 @@ import {
   MessageSquare,
   ShieldCheck,
   UserCheck,
+  Award,
 } from "lucide-react";
 import { toast } from "sonner";
 import { formatBatch } from "@/lib/validation";
 
 type TabFilter = "all" | "pending" | "approved" | "rejected";
-type AdminSection = "projects" | "events" | "users" | "deletions";
+type AdminSection = "projects" | "events" | "committee" | "users" | "deletions";
 
 const EXECUTIVE_ROLE_OPTIONS: { label: string; value: string }[] = [
   { label: "None (General Member)", value: "none" },
@@ -629,6 +631,18 @@ export default function AdminPage() {
             <span className="text-[10px] px-1.5 py-0.2 rounded-full font-mono bg-black/20">
               {events.length}
             </span>
+          </button>
+
+          <button
+            onClick={() => setAdminSection("committee")}
+            className={`text-xs sm:text-sm font-bold px-4 py-2 rounded-lg transition-all flex items-center gap-2 ${
+              adminSection === "committee"
+                ? "bg-primary text-primary-foreground shadow-md shadow-primary/20"
+                : "text-foreground/70 hover:text-white hover:bg-primary/10"
+            }`}
+          >
+            <Award size={15} />
+            <span>Committee</span>
           </button>
 
           <button
@@ -1372,6 +1386,9 @@ export default function AdminPage() {
             </div>
           </div>
         )}
+
+        {/* MODULE: COMMITTEE MANAGEMENT */}
+        {adminSection === "committee" && <CommitteeManager />}
 
         {/* MODULE 4: ACCOUNT DELETION REQUESTS CONSOLE */}
         {adminSection === "deletions" && (

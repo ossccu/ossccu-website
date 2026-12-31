@@ -6,41 +6,6 @@ import { supabase, isSupabaseConfigured } from "@/lib/supabaseClient";
 import { toast } from "sonner";
 
 const LOCAL_STORAGE_AUTH_KEY = "ossccu_auth_user_v2";
-const IS_DEV = process.env.NODE_ENV === "development";
-
-const DEMO_USERS: Record<"contributor" | "admin", AuthUser> = {
-  contributor: {
-    id: "usr-demo-contributor",
-    email: "contributor@ossccu.org",
-    name: "Tanvir Ahmed",
-    studentId: "2019-3-54-042",
-    role: "member",
-    avatarUrl:
-      "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150&q=80",
-    githubUsername: "tanvir-dev",
-    department: "Dept. of Computer Science & Engineering",
-    batch: "Batch 54",
-    pinnedProjectIds: ["proj-1"],
-    bookmarkedProjectIds: [],
-    isAdmin: false,
-  },
-  admin: {
-    id: "usr-demo-admin",
-    email: "admin@ossccu.org",
-    name: "Rifat Mahmud",
-    studentId: "2020-1-56-010",
-    role: "admin",
-    executiveRole: "Assistant Organizing Secretary",
-    avatarUrl:
-      "https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?auto=format&fit=crop&w=150&q=80",
-    githubUsername: "rifat-oss",
-    department: "Dept. of Computer Science & Engineering",
-    batch: "Batch 56",
-    pinnedProjectIds: [],
-    bookmarkedProjectIds: [],
-    isAdmin: true,
-  },
-};
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
@@ -141,28 +106,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     let mounted = true;
     let unsubscribe: (() => void) | undefined;
 
-    const restoreDemoUserFromStorage = (demoOnly = false) => {
-      try {
-        const stored = localStorage.getItem(LOCAL_STORAGE_AUTH_KEY);
-        if (stored && mounted) {
-          const parsed = JSON.parse(stored) as AuthUser;
-          const isDemoUser = Boolean(parsed?.id?.startsWith("usr-demo-"));
-          if (isDemoUser && !IS_DEV) {
-            localStorage.removeItem(LOCAL_STORAGE_AUTH_KEY);
-            return false;
-          }
-          if (parsed?.id && (!demoOnly || (IS_DEV && isDemoUser))) {
-            setUser(parsed);
-            return true;
-          }
-          if (demoOnly) {
-            localStorage.removeItem(LOCAL_STORAGE_AUTH_KEY);
-          }
-        }
-      } catch (err) {
-        console.error("Local auth storage read error:", err);
+    const clearStoredUser = () => {
+      if (typeof window !== "undefined") {
+        localStorage.removeItem(LOCAL_STORAGE_AUTH_KEY);
       }
-      return false;
     };
 
     async function initAuth() {
@@ -235,15 +182,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             console.warn("Supabase auth check failed:", err);
           }
 
-          // No active Supabase session: preserve local Demo Admin / Contributor session only in development
-          restoreDemoUserFromStorage(true);
+          clearStoredUser();
           return;
         }
 
-        // Local storage fallback for demo / offline mode (development only)
-        if (IS_DEV) {
-          restoreDemoUserFromStorage();
-        }
+        clearStoredUser();
       } finally {
         if (mounted) setIsLoading(false);
       }
@@ -272,27 +215,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    // Local preview fallback (development only)
-    if (!IS_DEV) {
-      toast.error("Authentication service is not configured.");
-      return;
-    }
-
-    if (provider === "github") {
-      saveLocalUser(DEMO_USERS.contributor);
-      toast.success("Signed in with GitHub (Demo Preview Mode)");
-    } else {
-      const gitlabUser: AuthUser = {
-        ...DEMO_USERS.contributor,
-        id: "usr-demo-gitlab",
-        name: "Sami Ahmed",
-        gitlabUsername: "sami-gitlab",
-        githubUsername: undefined,
-        avatarUrl: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=150&q=80",
-      };
-      saveLocalUser(gitlabUser);
-      toast.success("Signed in with GitLab (Demo Preview Mode)");
-    }
+    toast.error("Authentication service is not configured.");
   }, []);
 
   const signInWithGitHub = useCallback(async () => {
@@ -323,29 +246,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    // Local preview fallback (development only)
-    if (!IS_DEV) {
-      toast.error("Authentication service is not configured.");
-      return;
-    }
-
-    const isAdmin = cleanEmail.includes("admin") || cleanEmail.endsWith("@ossccu.org");
-    const name = cleanEmail.split("@")[0].replace(/[._]/g, " ");
-    const formattedName = name.charAt(0).toUpperCase() + name.slice(1);
-
-    const newUser: AuthUser = {
-      id: `usr-${Date.now().toString(36)}`,
-      email: cleanEmail,
-      name: formattedName,
-      department: "Dept. of Computer Science & Engineering",
-      batch: "City University Student",
-      avatarUrl: `https://api.dicebear.com/7.x/identicon/svg?seed=${cleanEmail}`,
-      role: isAdmin ? "admin" : "member",
-      isAdmin,
-    };
-
-    saveLocalUser(newUser);
-    toast.success(`Welcome back, ${formattedName}!`);
+    toast.error("Authentication service is not configured.");
   }, []);
 
   const signUpWithEmail = useCallback(
@@ -613,13 +514,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     toast.success(isPinned ? "Project unpinned" : "Project pinned to flagship showcase!");
   }, [user, updateUserProfile]);
 
-  const signInWithDemo = useCallback((role: "contributor" | "admin") => {
-    if (!IS_DEV) return;
-    const demo = DEMO_USERS[role];
-    saveLocalUser(demo);
-    toast.success(`Signed in as ${demo.name} (${role === "admin" ? "Executive Admin" : "Contributor"})`);
-  }, []);
-
   const signOut = useCallback(async () => {
     if (isSupabaseConfigured && supabase) {
       await supabase.auth.signOut();
@@ -643,7 +537,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     toggleBookmark,
     togglePinnedProject,
     refreshProfile,
-    signInWithDemo,
     signOut,
   };
 
