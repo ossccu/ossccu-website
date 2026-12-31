@@ -75,6 +75,5 @@ export interface AuthContextType {
   toggleBookmark: (projectId: string) => Promise<void>;
   togglePinnedProject: (projectId: string) => Promise<void>;
   refreshProfile: () => Promise<void>;
-  signInWithDemo: (role: "contributor" | "admin") => void;
   signOut: () => Promise<void>;
 }

@@ -21,7 +21,6 @@ import {
   MailCheck,
   Lock,
   User,
-  ShieldCheck,
   ArrowLeft,
   IdCard,
   GraduationCap,
@@ -62,7 +61,6 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
     signInWithEmail,
     signUpWithEmail,
     resendVerificationEmail,
-    signInWithDemo,
   } = useAuth();
 
   const [activeTab, setActiveTab] = useState<"signin" | "signup">("signin");
@@ -223,11 +221,6 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
     } finally {
       setIsResending(false);
     }
-  };
-
-  const handleDemoLogin = (role: "contributor" | "admin") => {
-    signInWithDemo(role);
-    onOpenChange(false);
   };
 
   const resetModal = (openState: boolean) => {
@@ -594,29 +587,6 @@ export function AuthModal({ open, onOpenChange }: AuthModalProps) {
                 </Button>
               </form>
             </Tabs>
-
-            {/* Quick Demo Logins for Fast Local Testing */}
-            <div className="mt-4 pt-3 border-t border-primary/20 text-center">
-              <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-mono mb-2">
-                Instant Test Profiles (Local Dev)
-              </p>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleDemoLogin("contributor")}
-                  className="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 transition-all flex items-center justify-center gap-1.5"
-                >
-                  <User size={13} /> Demo Contributor
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleDemoLogin("admin")}
-                  className="text-xs font-semibold px-2.5 py-1.5 rounded-lg bg-primary/10 hover:bg-primary/20 text-primary border border-primary/30 transition-all flex items-center justify-center gap-1.5"
-                >
-                  <ShieldCheck size={13} /> Demo Admin
-                </button>
-              </div>
-            </div>
           </>
         )}
       </DialogContent>
