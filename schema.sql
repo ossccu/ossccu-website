@@ -183,3 +183,40 @@ CREATE POLICY "User Upload Avatar" ON storage.objects
     bucket_id = 'avatars' AND 
     auth.uid()::text = (storage.foldername(name))[1]
   );
+
+-- -------------------------------------------------------------
+-- 7. Committee Members Table (Convenor Committee & Assistant Organizing Secretaries)
+-- -------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.committee_members (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  role TEXT NOT NULL,
+  "group" TEXT NOT NULL CHECK ("group" IN ('core', 'assistant')),
+  batch TEXT NOT NULL,
+  department TEXT NOT NULL,
+  focus TEXT,
+  image TEXT,
+  github_url TEXT,
+  linkedin_url TEXT,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+INSERT INTO public.committee_members (id, name, role, "group", batch, department, focus, image, github_url, linkedin_url, sort_order)
+VALUES
+  ('core-1', 'Md Shoriful Islam Ashiq', 'Convenor', 'core', '60', 'Computer Science and Engineering', 'MERN, Systems & Community Strategy', 'https://avatars.githubusercontent.com/u/22385106?v=4', 'https://github.com/mdsiaofficial', 'https://linkedin.com/in/mdsiaofficial', 1),
+  ('core-2', 'Md. Anisur Rahman Anik', 'Joint Convenor', 'core', '61', 'Computer Science and Engineering', 'Operations, Sprints & Mentorship', 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80', NULL, NULL, 2),
+  ('core-3', 'MD. Tahsin Ferdous', 'Member Secretary', 'core', '61', 'Computer Science and Engineering', 'Documentation, Governance & Workflows', 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80', NULL, NULL, 3),
+  ('core-4', 'Foysal Ahammed Sami', 'Joint Member Secretary', 'core', '62', 'Computer Science and Engineering', 'Technical Events & Workshops', 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=400&q=80', NULL, NULL, 4),
+  ('core-5', 'Rahul Roy Nipon', 'Organizing Secretary', 'core', '63', 'Computer Science and Engineering', 'Community Outreach & Workshop Logistics', 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=400&q=80', NULL, NULL, 5),
+  ('asst-60', 'Roudra Mondal', 'Assistant Organizing Secretary', 'assistant', '60', 'Computer Science and Engineering', 'Batch 60 Representative', NULL, NULL, NULL, 10),
+  ('asst-61', 'Mohammad Easin Arafat Emon', 'Assistant Organizing Secretary', 'assistant', '61', 'Computer Science and Engineering', 'Batch 61 Representative', NULL, NULL, NULL, 11),
+  ('asst-62', 'Md. Atif Hassan Saumik', 'Assistant Organizing Secretary', 'assistant', '62', 'Computer Science and Engineering', 'Batch 62 Representative', NULL, NULL, NULL, 12),
+  ('asst-63', 'Md. Masum Hossain', 'Assistant Organizing Secretary', 'assistant', '63', 'Computer Science and Engineering', 'Batch 63 Representative', NULL, NULL, NULL, 13),
+  ('asst-64', 'Sizan Molla', 'Assistant Organizing Secretary', 'assistant', '64', 'Computer Science and Engineering', 'Batch 64 Representative', NULL, NULL, NULL, 14),
+  ('asst-65', 'Ebne Talha Bin Faruk', 'Assistant Organizing Secretary', 'assistant', '65', 'Computer Science and Engineering', 'Batch 65 Representative', NULL, NULL, NULL, 15),
+  ('asst-66', 'MD Maruf', 'Assistant Organizing Secretary', 'assistant', '66', 'Computer Science and Engineering', 'Batch 66 Representative', NULL, NULL, NULL, 16),
+  ('asst-67', 'Rifat Shahariar', 'Assistant Organizing Secretary', 'assistant', '67', 'Computer Science and Engineering', 'Batch 67 Representative', NULL, NULL, NULL, 17),
+  ('asst-68', 'Md Mehedi Hasan Khan', 'Assistant Organizing Secretary', 'assistant', '68', 'Computer Science and Engineering', 'Batch 68 Representative', NULL, NULL, NULL, 18)
+ON CONFLICT (id) DO NOTHING;

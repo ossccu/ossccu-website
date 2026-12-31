@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useRef, useCallback } from "react";
 import Link from "next/link";
-import { ExternalLink, ChevronLeft, ChevronRight, Users } from "lucide-react";
+import { ExternalLink, ChevronLeft, ChevronRight, Users, User } from "lucide-react";
 import { Button } from "@/frontend/components/ui/button";
 
 interface Contributor {
@@ -31,7 +31,7 @@ const DEFAULT_CONTRIBUTORS: Contributor[] = [
     id: "c-2",
     name: "Md. Anisur Rahman Anik",
     githubHandle: "anik-oss",
-    avatarUrl: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&q=80",
+    avatarUrl: "",
     batch: "Batch 61",
     department: "Computer Science and Engineering",
     profileUrl: "/anik-oss",
@@ -41,37 +41,17 @@ const DEFAULT_CONTRIBUTORS: Contributor[] = [
     id: "c-3",
     name: "MD. Tahsin Ferdous",
     githubHandle: "tahsin-ferdous",
-    avatarUrl: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&q=80",
+    avatarUrl: "",
     batch: "Batch 61",
     department: "Computer Science and Engineering",
     profileUrl: "/tahsin-ferdous",
     contributions: 19,
   },
   {
-    id: "c-4",
-    name: "Rifat Mahmud",
-    githubHandle: "rifat-oss",
-    avatarUrl: "https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?auto=format&fit=crop&w=200&q=80",
-    batch: "Batch 56",
-    department: "Computer Science and Engineering",
-    profileUrl: "/rifat-oss",
-    contributions: 18,
-  },
-  {
-    id: "c-5",
-    name: "Tanvir Ahmed",
-    githubHandle: "tanvir-dev",
-    avatarUrl: "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=200&q=80",
-    batch: "Batch 54",
-    department: "Computer Science and Engineering",
-    profileUrl: "/tanvir-dev",
-    contributions: 15,
-  },
-  {
     id: "c-6",
     name: "Foysal Ahammed Sami",
     githubHandle: "sami-oss",
-    avatarUrl: "https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?auto=format&fit=crop&w=200&q=80",
+    avatarUrl: "",
     batch: "Batch 62",
     department: "Computer Science and Engineering",
     profileUrl: "/sami-oss",
@@ -81,7 +61,7 @@ const DEFAULT_CONTRIBUTORS: Contributor[] = [
     id: "c-7",
     name: "Rahul Roy Nipon",
     githubHandle: "rahul-roy",
-    avatarUrl: "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?auto=format&fit=crop&w=200&q=80",
+    avatarUrl: "",
     batch: "Batch 63",
     department: "Computer Science and Engineering",
     profileUrl: "/rahul-roy",
@@ -237,17 +217,26 @@ export function ContributorSection() {
                 {/* Zero Box Container: Pure round avatar circle with cyber glow */}
                 <div className="relative">
                   <div
-                    className={`rounded-full overflow-hidden transition-all duration-5 bg-slate-900 ${
+                    className={`rounded-full overflow-hidden transition-all duration-5 bg-slate-900 flex items-center justify-center ${
                       isCenter
                         ? "w-28 h-28 sm:w-36 sm:h-36 border-2 border-primary shadow-[0_0_35px_rgba(0,217,255,0.4)]"
                         : "w-24 h-24 sm:w-28 sm:h-28 border border-primary/30 shadow-[0_0_15px_rgba(0,217,255,0.15)]"
                     }`}
                   >
-                    <img
-                      src={c.avatarUrl}
-                      alt={c.name}
-                      className="w-full h-full object-cover pointer-events-none"
-                    />
+                    {c.avatarUrl ? (
+                      <img
+                        src={c.avatarUrl}
+                        alt={c.name}
+                        className="w-full h-full object-cover pointer-events-none"
+                      />
+                    ) : (
+                      <User
+                        size={isCenter ? 54 : 44}
+                        strokeWidth={1.6}
+                        className="text-white"
+                        aria-label={`${c.name} default avatar`}
+                      />
+                    )}
                   </div>
                 </div>
 
