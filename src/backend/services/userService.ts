@@ -77,35 +77,6 @@ const DEFAULT_USERS: UserProfile[] = [
     bookmarkedProjectIds: [],
     createdAt: new Date().toISOString(),
   },
-  {
-    id: "usr-demo-admin",
-    email: "admin@ossccu.org",
-    name: "Rifat Mahmud",
-    studentId: "2020-1-56-010",
-    avatarUrl: "https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?auto=format&fit=crop&w=150&q=80",
-    githubHandle: "rifat-oss",
-    role: "admin",
-    executiveRole: "Assistant Organizing Secretary",
-    department: "Dept. of Computer Science & Engineering",
-    batch: "Batch 56",
-    pinnedProjectIds: [],
-    bookmarkedProjectIds: [],
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: "usr-demo-contributor",
-    email: "contributor@ossccu.org",
-    name: "Tanvir Ahmed",
-    studentId: "2019-3-54-042",
-    avatarUrl: "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=150&q=80",
-    githubHandle: "tanvir-dev",
-    role: "member",
-    department: "Dept. of Computer Science & Engineering",
-    batch: "Batch 54",
-    pinnedProjectIds: ["proj-1"],
-    bookmarkedProjectIds: [],
-    createdAt: new Date().toISOString(),
-  },
 ];
 
 const memoryUsers: UserProfile[] = [...DEFAULT_USERS];
@@ -260,9 +231,7 @@ export const userService = {
     department?: string;
     batch?: string;
   }): Promise<UserProfile> {
-    const role =
-      data.role ||
-      (data.email.includes("admin") || data.email.endsWith("@ossccu.org") ? "admin" : "member");
+    const role = data.role === "admin" ? "admin" : "member";
 
     const userObj: UserProfile = {
       id: data.id,
