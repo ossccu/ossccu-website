@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { CommunityEvent, CommunityEventInput } from "@/frontend/types/event";
+import { authFetch } from "@/frontend/lib/authFetch";
 
 const STORAGE_KEY = "ossccu_community_events_v1";
 
@@ -57,7 +58,7 @@ export function useEvents() {
 
   const addEvent = async (input: CommunityEventInput) => {
     try {
-      const res = await fetch("/api/events", {
+      const res = await authFetch("/api/events", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(input),
@@ -91,7 +92,7 @@ export function useEvents() {
 
   const updateEvent = async (id: string, input: Partial<CommunityEventInput>) => {
     try {
-      const res = await fetch(`/api/events/${id}`, {
+      const res = await authFetch(`/api/events/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(input),
@@ -117,7 +118,7 @@ export function useEvents() {
 
   const deleteEvent = async (id: string) => {
     try {
-      await fetch(`/api/events/${id}`, { method: "DELETE" });
+      await authFetch(`/api/events/${id}`, { method: "DELETE" });
     } catch {
       // Offline fallback
     }

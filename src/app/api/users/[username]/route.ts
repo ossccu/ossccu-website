@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { userService } from "@/backend/services/userService";
 import { fetchGitHubUserProfile } from "@/backend/services/githubService";
+import { requireAdmin } from "@/backend/lib/authGuard";
 import { createClient } from "@supabase/supabase-js";
 
 export async function GET(
@@ -32,10 +33,13 @@ export async function GET(
 }
 
 export async function DELETE(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ username: string }> }
 ) {
   try {
+    const guard = await requireAdmin(request);
+    if (guard.response) return guard.response;
+
     const { username } = await params;
 
     // Find target user by ID, username, or email

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { Project, ProjectInput } from "@/frontend/types/project";
+import { authFetch } from "@/frontend/lib/authFetch";
 
 const STORAGE_KEY = "ossccu_community_projects_v2";
 
@@ -21,7 +22,7 @@ export function useProjects(options?: UseProjectsOptions) {
       // Attempt to fetch from API
       try {
         const url = options?.onlyApproved ? "/api/projects" : "/api/projects?all=true";
-        const res = await fetch(url);
+        const res = await authFetch(url);
         if (res.ok) {
           const data = await res.json();
           if (Array.isArray(data)) {
@@ -84,7 +85,7 @@ export function useProjects(options?: UseProjectsOptions) {
 
   const addProject = async (input: ProjectInput): Promise<Project> => {
     try {
-      const res = await fetch("/api/projects", {
+      const res = await authFetch("/api/projects", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(input),
@@ -126,7 +127,7 @@ export function useProjects(options?: UseProjectsOptions) {
 
   const updateProject = async (id: string, updates: Partial<ProjectInput>): Promise<Project> => {
     try {
-      const res = await fetch(`/api/projects/${id}`, {
+      const res = await authFetch(`/api/projects/${id}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(updates),
@@ -174,7 +175,7 @@ export function useProjects(options?: UseProjectsOptions) {
 
   const deleteProject = async (id: string): Promise<boolean> => {
     try {
-      const res = await fetch(`/api/projects/${id}`, { method: "DELETE" });
+      const res = await authFetch(`/api/projects/${id}`, { method: "DELETE" });
       if (res.ok) {
         setProjects((prev) => prev.filter((p) => p.id !== id));
         if (typeof window !== "undefined") {

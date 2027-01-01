@@ -28,7 +28,6 @@ const FALLBACK_COMMITTEE: CommitteeMember[] = [
     batch: "61",
     department: "Computer Science and Engineering",
     focus: "Operations, Sprints & Mentorship",
-    image: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80",
     sortOrder: 2,
   },
   {
@@ -39,7 +38,6 @@ const FALLBACK_COMMITTEE: CommitteeMember[] = [
     batch: "61",
     department: "Computer Science and Engineering",
     focus: "Documentation, Governance & Workflows",
-    image: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80",
     sortOrder: 3,
   },
   {
@@ -50,7 +48,6 @@ const FALLBACK_COMMITTEE: CommitteeMember[] = [
     batch: "62",
     department: "Computer Science and Engineering",
     focus: "Technical Events & Workshops",
-    image: "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=400&q=80",
     sortOrder: 4,
   },
   {
@@ -61,7 +58,6 @@ const FALLBACK_COMMITTEE: CommitteeMember[] = [
     batch: "63",
     department: "Computer Science and Engineering",
     focus: "Community Outreach & Workshop Logistics",
-    image: "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=400&q=80",
     sortOrder: 5,
   },
   {

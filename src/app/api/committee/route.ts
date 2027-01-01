@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { committeeService } from "@/backend/services/committeeService";
+import { requireAdmin } from "@/backend/lib/authGuard";
 import { isValidName, isValidBatch, VALIDATION_ERRORS } from "@/lib/validation";
 
 export async function GET() {
@@ -14,6 +15,9 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
+    const guard = await requireAdmin(request);
+    if (guard.response) return guard.response;
+
     const body = await request.json();
     const { name, role, group, batch, department, focus, image, githubUrl, linkedinUrl, sortOrder } = body;
 
