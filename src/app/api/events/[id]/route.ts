@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { eventService } from "@/backend/services/eventService";
+import { requireAdmin } from "@/backend/lib/authGuard";
 
 export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const guard = await requireAdmin(request);
+    if (guard.response) return guard.response;
+
     const { id } = await params;
     const body = await request.json();
     const updated = await eventService.updateEvent(id, body);
@@ -20,10 +24,13 @@ export async function PUT(
 }
 
 export async function DELETE(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const guard = await requireAdmin(request);
+    if (guard.response) return guard.response;
+
     const { id } = await params;
     await eventService.deleteEvent(id);
     return NextResponse.json({ success: true, id }, { status: 200 });

@@ -83,17 +83,7 @@ export function Footer() {
                   rel="noopener noreferrer"
                   className="hover:text-secondary transition-colors"
                 >
-                  Facebook Group  
-                </a>
-              </li>
-              <li>
-                <a
-                  href="https://chat.whatsapp.com/GUsUkzADQz7BILwjfs1utj"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-primary transition-colors"
-                >
-                  WhatsApp Group
+                  Facebook Group
                 </a>
               </li>
             </ul>
@@ -146,7 +136,15 @@ export function Footer() {
           <p>
             &copy; {new Date().getFullYear()} Open Source Software Community at City University (OSSCCU). Licensed under MIT.
           </p>
-          <p>City University, Savar, Dhaka, Bangladesh.</p>
+          <div className="flex flex-wrap items-center justify-center gap-4">
+            <Link href="/privacy" className="hover:text-primary transition-colors">
+              Privacy Policy
+            </Link>
+            <Link href="/terms" className="hover:text-primary transition-colors">
+              Terms of Use
+            </Link>
+            <span>City University, Savar, Dhaka, Bangladesh.</span>
+          </div>
         </div>
       </div>
     </footer>

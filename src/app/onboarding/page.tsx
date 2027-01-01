@@ -26,6 +26,7 @@ import {
   extractNumericBatch,
   VALIDATION_ERRORS,
 } from "@/lib/validation";
+import { authFetch } from "@/frontend/lib/authFetch";
 
 export default function OnboardingPage() {
   const router = useRouter();
@@ -140,7 +141,7 @@ export default function OnboardingPage() {
 
     setIsSubmitting(true);
     try {
-      const res = await fetch("/api/users/profile", {
+      const res = await authFetch("/api/users/profile", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

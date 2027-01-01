@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { eventService } from "@/backend/services/eventService";
 import { validateEventInput } from "@/backend/lib/validations";
+import { requireAdmin } from "@/backend/lib/authGuard";
 
 export async function GET() {
   try {
@@ -14,6 +15,9 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   try {
+    const guard = await requireAdmin(request);
+    if (guard.response) return guard.response;
+
     const body = await request.json();
     const validation = validateEventInput(body);
 

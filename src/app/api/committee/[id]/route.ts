@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { committeeService } from "@/backend/services/committeeService";
+import { requireAdmin } from "@/backend/lib/authGuard";
 import { isValidName, isValidBatch, VALIDATION_ERRORS } from "@/lib/validation";
 
 export async function GET(
@@ -24,6 +25,9 @@ async function handleUpdate(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const guard = await requireAdmin(request);
+    if (guard.response) return guard.response;
+
     const { id } = await params;
     const body = await request.json();
 
@@ -66,10 +70,13 @@ export const PUT = handleUpdate;
 export const PATCH = handleUpdate;
 
 export async function DELETE(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const guard = await requireAdmin(request);
+    if (guard.response) return guard.response;
+
     const { id } = await params;
     const removed = await committeeService.deleteMember(id);
     if (!removed) {

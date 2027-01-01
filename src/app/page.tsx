@@ -33,12 +33,12 @@ export default function Home() {
   // Fetch live member count
   useEffect(() => {
     let mounted = true;
-    fetch("/api/users")
-      .then((res) => (res.ok ? res.json() : []))
+    fetch("/api/users?count=true")
+      .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (mounted && Array.isArray(data) && data.length > 0) {
+        if (mounted && typeof data?.count === "number" && data.count > 0) {
           // Add baseline community scale to verified users
-          setMemberCount(Math.max(data.length, 100));
+          setMemberCount(Math.max(data.count, 100));
         }
       })
       .catch(() => null);

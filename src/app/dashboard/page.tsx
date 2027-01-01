@@ -67,6 +67,7 @@ import {
 import { toast } from "sonner";
 import { fetchGitHubStats } from "@/backend/services/githubService";
 import { formatBatch } from "@/lib/validation";
+import { authFetch } from "@/frontend/lib/authFetch";
 
 type MainView = "projects" | "bookmarks" | "profile" | "security";
 type ProjectTab = "all" | "approved" | "pending" | "rejected";
@@ -158,7 +159,7 @@ export default function DashboardPage() {
     }
     setIsSubmittingDeleteRequest(true);
     try {
-      const res = await fetch("/api/users/profile", {
+      const res = await authFetch("/api/users/profile", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -184,7 +185,7 @@ export default function DashboardPage() {
     if (!user) return;
     setIsSubmittingDeleteRequest(true);
     try {
-      const res = await fetch("/api/users/profile", {
+      const res = await authFetch("/api/users/profile", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
