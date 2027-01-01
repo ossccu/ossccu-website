@@ -68,6 +68,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { formatBatch } from "@/lib/validation";
+import { authFetch } from "@/frontend/lib/authFetch";
 
 type TabFilter = "all" | "pending" | "approved" | "rejected";
 type AdminSection = "projects" | "events" | "committee" | "users" | "deletions";
@@ -151,7 +152,7 @@ export default function AdminPage() {
   const fetchUsers = async () => {
     try {
       setIsLoadingUsers(true);
-      const res = await fetch("/api/users");
+      const res = await authFetch("/api/users");
       if (res.ok) {
         const data = await res.json();
         setUserList(data);
@@ -171,7 +172,7 @@ export default function AdminPage() {
 
   const handleRejectDeletionRequest = async (userId: string) => {
     try {
-      const res = await fetch("/api/users/profile", {
+      const res = await authFetch("/api/users/profile", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -195,7 +196,7 @@ export default function AdminPage() {
     if (!userToDeleteCompletely) return;
     setIsPurgingUser(true);
     try {
-      const res = await fetch(`/api/users/${userToDeleteCompletely.id}`, {
+      const res = await authFetch(`/api/users/${userToDeleteCompletely.id}`, {
         method: "DELETE",
       });
       if (res.ok) {
@@ -438,7 +439,7 @@ export default function AdminPage() {
   // User Role & Executive Role handlers
   const handleUpdateUserRole = async (userId: string, newRole: "member" | "admin") => {
     try {
-      const res = await fetch("/api/users", {
+      const res = await authFetch("/api/users", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userId, role: newRole }),
@@ -460,7 +461,7 @@ export default function AdminPage() {
   const handleUpdateExecutiveRole = async (userId: string, execRole: string) => {
     const value: ExecutiveRole = execRole === "none" ? null : (execRole as ExecutiveRole);
     try {
-      const res = await fetch("/api/users", {
+      const res = await authFetch("/api/users", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userId, executiveRole: value }),
@@ -1626,7 +1627,7 @@ export default function AdminPage() {
               <Input
                 value={eventFormData.registrationUrl || ""}
                 onChange={(e) => setEventFormData({ ...eventFormData, registrationUrl: e.target.value })}
-                placeholder="https://discord.gg/ossccu or form link"
+                placeholder="https://forms.gle/... or event link"
                 className="bg-background/80 border-primary/30 text-xs"
               />
             </div>

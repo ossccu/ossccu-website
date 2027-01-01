@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import { Project, GitHubStats } from "@/frontend/types/project";
 import { Badge } from "@/frontend/components/ui/badge";
 import { Button } from "@/frontend/components/ui/button";
@@ -31,6 +32,12 @@ export function ProjectCard({ project }: ProjectCardProps) {
   const [ghStats, setGhStats] = useState<GitHubStats | null>(null);
 
   const isBookmarked = Boolean(user?.bookmarkedProjectIds?.includes(project.id));
+  const rawAuthorHandle = project.author.githubUsername?.trim().replace(/^@/, "");
+  const authorSlug =
+    rawAuthorHandle ||
+    project.userId?.trim() ||
+    project.author.name.trim().replace(/\s+/g, "-");
+  const authorProfileHref = authorSlug ? `/${encodeURIComponent(authorSlug)}` : null;
 
   useEffect(() => {
     let isMounted = true;
@@ -179,32 +186,70 @@ export function ProjectCard({ project }: ProjectCardProps) {
         <div>
           {/* Author Details */}
           <div className="pt-3 border-t border-primary/15 flex items-center justify-between gap-3 mb-4">
-            <div className="flex items-center gap-2.5 min-w-0">
-              {project.author.avatarUrl ? (
-                <img
-                  src={project.author.avatarUrl}
-                  alt={project.author.name}
-                  className="w-8 h-8 rounded-full object-cover border border-primary/30 shrink-0"
-                />
-              ) : (
-                <div className="w-8 h-8 rounded-full bg-primary/15 border border-primary/30 flex items-center justify-center text-primary shrink-0">
-                  <User size={14} />
+            {authorProfileHref ? (
+              <Link
+                href={authorProfileHref}
+                className="flex items-center justify-between gap-3 min-w-0 flex-1 group/author"
+                title={`View ${project.author.name}'s profile`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  {project.author.avatarUrl ? (
+                    <img
+                      src={project.author.avatarUrl}
+                      alt={project.author.name}
+                      className="w-8 h-8 rounded-full object-cover border border-primary/30 group-hover/author:border-primary group-hover/author:ring-2 group-hover/author:ring-primary/30 transition-all shrink-0"
+                    />
+                  ) : (
+                    <div className="w-8 h-8 rounded-full bg-primary/15 border border-primary/30 group-hover/author:border-primary flex items-center justify-center text-primary transition-colors shrink-0">
+                      <User size={14} />
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-foreground group-hover/author:text-primary transition-colors truncate">
+                      {project.author.name}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground truncate">
+                      {project.author.role}
+                    </p>
+                  </div>
                 </div>
-              )}
-              <div className="min-w-0">
-                <p className="text-xs font-semibold text-foreground truncate">
-                  {project.author.name}
-                </p>
-                <p className="text-[11px] text-muted-foreground truncate">
-                  {project.author.role}
-                </p>
-              </div>
-            </div>
 
-            {project.author.githubUsername && (
-              <span className="text-[10px] text-primary/70 font-mono shrink-0">
-                @{project.author.githubUsername}
-              </span>
+                {rawAuthorHandle && (
+                  <span className="text-[10px] text-primary/70 group-hover/author:text-primary font-mono shrink-0 transition-colors">
+                    @{rawAuthorHandle}
+                  </span>
+                )}
+              </Link>
+            ) : (
+              <>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  {project.author.avatarUrl ? (
+                    <img
+                      src={project.author.avatarUrl}
+                      alt={project.author.name}
+                      className="w-8 h-8 rounded-full object-cover border border-primary/30 shrink-0"
+                    />
+                  ) : (
+                    <div className="w-8 h-8 rounded-full bg-primary/15 border border-primary/30 flex items-center justify-center text-primary shrink-0">
+                      <User size={14} />
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold text-foreground truncate">
+                      {project.author.name}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground truncate">
+                      {project.author.role}
+                    </p>
+                  </div>
+                </div>
+
+                {rawAuthorHandle && (
+                  <span className="text-[10px] text-primary/70 font-mono shrink-0">
+                    @{rawAuthorHandle}
+                  </span>
+                )}
+              </>
             )}
           </div>
 
@@ -212,9 +257,9 @@ export function ProjectCard({ project }: ProjectCardProps) {
           <div className="flex items-center gap-2">
             <Button
               asChild
-              variant="outline"
+              variant="ghost"
               size="sm"
-              className="flex-1 border-primary/40 text-primary hover:bg-primary hover:text-primary-foreground transition-all duration-200 text-xs font-semibold gap-1.5 h-9"
+              className="flex-1 border-0 bg-transparent hover:bg-transparent dark:hover:bg-transparent text-primary/85 hover:text-cyan-300 hover:drop-shadow-[0_0_8px_rgba(0,217,255,0.65)] transition-all duration-200 text-xs font-semibold gap-1.5 h-9"
             >
               <a
                 href={project.githubUrl}
@@ -229,13 +274,13 @@ export function ProjectCard({ project }: ProjectCardProps) {
 
             {/* Quick Clone Button */}
             <Button
-              variant="outline"
+              variant="ghost"
               size="sm"
               onClick={handleCopyClone}
-              className={`h-9 px-2.5 text-xs transition-colors border ${
+              className={`h-9 px-2.5 text-xs transition-all duration-200 border-0 bg-transparent hover:bg-transparent dark:hover:bg-transparent ${
                 copied
-                  ? "border-emerald-400 bg-emerald-500/10 text-emerald-300"
-                  : "border-primary/30 text-foreground/80 hover:text-primary hover:border-primary"
+                  ? "text-emerald-300 drop-shadow-[0_0_8px_rgba(52,211,153,0.65)]"
+                  : "text-foreground/80 hover:text-cyan-300 hover:drop-shadow-[0_0_8px_rgba(0,217,255,0.65)]"
               }`}
               title="Copy 'git clone' command"
             >

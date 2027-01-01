@@ -27,28 +27,47 @@ CREATE TABLE IF NOT EXISTS projects (
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
--- Row Level Security (RLS) policies for projects
-ALTER TABLE projects ENABLE ROW LEVEL SECURITY;
+-- Row Level Security (RLS) policies for projects (least privilege for Data API)
+ALTER TABLE public.projects ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY "Allow public read access for approved projects"
-  ON projects FOR SELECT
+DROP POLICY IF EXISTS "Allow public read access for approved projects" ON public.projects;
+DROP POLICY IF EXISTS "Allow users to view own projects" ON public.projects;
+DROP POLICY IF EXISTS "Allow public submissions" ON public.projects;
+DROP POLICY IF EXISTS "Allow owners to update own pending projects" ON public.projects;
+DROP POLICY IF EXISTS "Allow full access for service role or admin" ON public.projects;
+DROP POLICY IF EXISTS "Public read approved projects" ON public.projects;
+DROP POLICY IF EXISTS "Authenticated users read own projects" ON public.projects;
+DROP POLICY IF EXISTS "Authenticated users insert own pending projects" ON public.projects;
+DROP POLICY IF EXISTS "Authenticated users update own pending projects" ON public.projects;
+
+CREATE POLICY "Public read approved projects"
+  ON public.projects FOR SELECT
+  TO anon, authenticated
   USING (status = 'approved');
 
-CREATE POLICY "Allow users to view own projects"
-  ON projects FOR SELECT
-  USING (auth.uid()::text = user_id);
+CREATE POLICY "Authenticated users read own projects"
+  ON public.projects FOR SELECT
+  TO authenticated
+  USING ((select auth.uid())::text = user_id);
 
-CREATE POLICY "Allow public submissions"
-  ON projects FOR INSERT
-  WITH CHECK (status = 'pending');
+CREATE POLICY "Authenticated users insert own pending projects"
+  ON public.projects FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    status = 'pending'
+    AND (select auth.uid())::text = user_id
+    AND COALESCE(featured, false) = false
+  );
 
-CREATE POLICY "Allow owners to update own pending projects"
-  ON projects FOR UPDATE
-  USING (auth.uid()::text = user_id AND status = 'pending');
-
-CREATE POLICY "Allow full access for service role or admin"
-  ON projects FOR ALL
-  USING (true);
+CREATE POLICY "Authenticated users update own pending projects"
+  ON public.projects FOR UPDATE
+  TO authenticated
+  USING ((select auth.uid())::text = user_id AND status = 'pending')
+  WITH CHECK (
+    (select auth.uid())::text = user_id
+    AND status = 'pending'
+    AND COALESCE(featured, false) = false
+  );
 
 -- -------------------------------------------------------------
 -- 2. Events Table
@@ -66,6 +85,14 @@ CREATE TABLE IF NOT EXISTS events (
   banner_image TEXT,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+ALTER TABLE public.events ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Public read events" ON public.events;
+CREATE POLICY "Public read events"
+  ON public.events FOR SELECT
+  TO anon, authenticated
+  USING (true);
 
 -- -------------------------------------------------------------
 -- 3. Users Table Schema & Extended Profiles
@@ -95,15 +122,24 @@ CREATE TABLE IF NOT EXISTS public.users (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+ALTER TABLE public.events ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Public read events" ON public.events;
+CREATE POLICY "Public read events"
+  ON public.events FOR SELECT
+  TO anon, authenticated
+  USING (true);
+
 ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY "Allow public read on users"
-  ON public.users FOR SELECT
-  USING (true);
+DROP POLICY IF EXISTS "Allow public read on users" ON public.users;
+DROP POLICY IF EXISTS "Allow authenticated user upsert own profile" ON public.users;
+DROP POLICY IF EXISTS "Authenticated users read own user row" ON public.users;
 
-CREATE POLICY "Allow authenticated user upsert own profile"
-  ON public.users FOR ALL
-  USING (true);
+CREATE POLICY "Authenticated users read own user row"
+  ON public.users FOR SELECT
+  TO authenticated
+  USING ((select auth.uid())::text = id);
 
 -- -------------------------------------------------------------
 -- 4. SQL Trigger: Synchronize Supabase auth.users to public.users
@@ -167,21 +203,56 @@ CREATE TABLE IF NOT EXISTS public.site_metrics (
 );
 
 ALTER TABLE public.site_metrics ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "Allow public read of site metrics" ON public.site_metrics FOR SELECT USING (true);
-CREATE POLICY "Allow public update of site metrics" ON public.site_metrics FOR ALL USING (true);
+
+DROP POLICY IF EXISTS "Allow public read of site metrics" ON public.site_metrics;
+DROP POLICY IF EXISTS "Allow public update of site metrics" ON public.site_metrics;
+DROP POLICY IF EXISTS "Public read total visitors metric" ON public.site_metrics;
+
+CREATE POLICY "Public read total visitors metric"
+  ON public.site_metrics FOR SELECT
+  TO anon, authenticated
+  USING (key = 'total_visitors');
 
 INSERT INTO public.site_metrics (key, value)
 VALUES ('total_visitors', 1200)
 ON CONFLICT (key) DO NOTHING;
 
+DROP POLICY IF EXISTS "Public Read Avatars" ON storage.objects;
+DROP POLICY IF EXISTS "User Upload Avatar" ON storage.objects;
+DROP POLICY IF EXISTS "User Update Avatar" ON storage.objects;
+DROP POLICY IF EXISTS "User Delete Avatar" ON storage.objects;
 
-CREATE POLICY "Public Read Avatars" ON storage.objects
-  FOR SELECT USING (bucket_id = 'avatars');
+CREATE POLICY "Public Read Avatars"
+  ON storage.objects FOR SELECT
+  TO anon, authenticated
+  USING (bucket_id = 'avatars');
 
-CREATE POLICY "User Upload Avatar" ON storage.objects
-  FOR INSERT WITH CHECK (
-    bucket_id = 'avatars' AND 
-    auth.uid()::text = (storage.foldername(name))[1]
+CREATE POLICY "User Upload Avatar"
+  ON storage.objects FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    bucket_id = 'avatars'
+    AND (select auth.uid())::text = (storage.foldername(name))[1]
+  );
+
+CREATE POLICY "User Update Avatar"
+  ON storage.objects FOR UPDATE
+  TO authenticated
+  USING (
+    bucket_id = 'avatars'
+    AND (select auth.uid())::text = (storage.foldername(name))[1]
+  )
+  WITH CHECK (
+    bucket_id = 'avatars'
+    AND (select auth.uid())::text = (storage.foldername(name))[1]
+  );
+
+CREATE POLICY "User Delete Avatar"
+  ON storage.objects FOR DELETE
+  TO authenticated
+  USING (
+    bucket_id = 'avatars'
+    AND (select auth.uid())::text = (storage.foldername(name))[1]
   );
 
 -- -------------------------------------------------------------
@@ -203,13 +274,21 @@ CREATE TABLE IF NOT EXISTS public.committee_members (
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+ALTER TABLE public.committee_members ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Public read committee members" ON public.committee_members;
+CREATE POLICY "Public read committee members"
+  ON public.committee_members FOR SELECT
+  TO anon, authenticated
+  USING (true);
+
 INSERT INTO public.committee_members (id, name, role, "group", batch, department, focus, image, github_url, linkedin_url, sort_order)
 VALUES
   ('core-1', 'Md Shoriful Islam Ashiq', 'Convenor', 'core', '60', 'Computer Science and Engineering', 'MERN, Systems & Community Strategy', 'https://avatars.githubusercontent.com/u/22385106?v=4', 'https://github.com/mdsiaofficial', 'https://linkedin.com/in/mdsiaofficial', 1),
-  ('core-2', 'Md. Anisur Rahman Anik', 'Joint Convenor', 'core', '61', 'Computer Science and Engineering', 'Operations, Sprints & Mentorship', 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80', NULL, NULL, 2),
-  ('core-3', 'MD. Tahsin Ferdous', 'Member Secretary', 'core', '61', 'Computer Science and Engineering', 'Documentation, Governance & Workflows', 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80', NULL, NULL, 3),
-  ('core-4', 'Foysal Ahammed Sami', 'Joint Member Secretary', 'core', '62', 'Computer Science and Engineering', 'Technical Events & Workshops', 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=400&q=80', NULL, NULL, 4),
-  ('core-5', 'Rahul Roy Nipon', 'Organizing Secretary', 'core', '63', 'Computer Science and Engineering', 'Community Outreach & Workshop Logistics', 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?auto=format&fit=crop&w=400&q=80', NULL, NULL, 5),
+  ('core-2', 'Md. Anisur Rahman Anik', 'Joint Convenor', 'core', '61', 'Computer Science and Engineering', 'Operations, Sprints & Mentorship', NULL, NULL, NULL, 2),
+  ('core-3', 'MD. Tahsin Ferdous', 'Member Secretary', 'core', '61', 'Computer Science and Engineering', 'Documentation, Governance & Workflows', NULL, NULL, NULL, 3),
+  ('core-4', 'Foysal Ahammed Sami', 'Joint Member Secretary', 'core', '62', 'Computer Science and Engineering', 'Technical Events & Workshops', NULL, NULL, NULL, 4),
+  ('core-5', 'Rahul Roy Nipon', 'Organizing Secretary', 'core', '63', 'Computer Science and Engineering', 'Community Outreach & Workshop Logistics', NULL, NULL, NULL, 5),
   ('asst-60', 'Roudra Mondal', 'Assistant Organizing Secretary', 'assistant', '60', 'Computer Science and Engineering', 'Batch 60 Representative', NULL, NULL, NULL, 10),
   ('asst-61', 'Mohammad Easin Arafat Emon', 'Assistant Organizing Secretary', 'assistant', '61', 'Computer Science and Engineering', 'Batch 61 Representative', NULL, NULL, NULL, 11),
   ('asst-62', 'Md. Atif Hassan Saumik', 'Assistant Organizing Secretary', 'assistant', '62', 'Computer Science and Engineering', 'Batch 62 Representative', NULL, NULL, NULL, 12),

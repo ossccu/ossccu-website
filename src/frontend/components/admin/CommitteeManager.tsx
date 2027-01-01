@@ -53,6 +53,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { authFetch } from "@/frontend/lib/authFetch";
 
 interface FormState {
   name: string;
@@ -199,7 +200,7 @@ export function CommitteeManager() {
       const url = editingMember ? `/api/committee/${editingMember.id}` : "/api/committee";
       const method = editingMember ? "PUT" : "POST";
 
-      const res = await fetch(url, {
+      const res = await authFetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -238,7 +239,7 @@ export function CommitteeManager() {
     if (!memberToDelete) return;
     setIsDeleting(true);
     try {
-      const res = await fetch(`/api/committee/${memberToDelete.id}`, {
+      const res = await authFetch(`/api/committee/${memberToDelete.id}`, {
         method: "DELETE",
       });
       if (!res.ok) {
