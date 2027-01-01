@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { AuthUser, AuthContextType, SignUpDetails } from "@/frontend/types/auth";
 import { supabase, isSupabaseConfigured } from "@/lib/supabaseClient";
+import { authFetch } from "@/frontend/lib/authFetch";
 import { toast } from "sonner";
 
 const LOCAL_STORAGE_AUTH_KEY = "ossccu_auth_user_v2";
@@ -35,11 +36,25 @@ function mapDbProfileToAuthUser(profile: any, fallbackUser?: Partial<AuthUser>):
   };
 }
 
-async function syncAndFetchDbProfile(id: string, email: string, meta?: any): Promise<AuthUser | null> {
+async function syncAndFetchDbProfile(
+  id: string,
+  email: string,
+  meta?: any,
+  accessToken?: string
+): Promise<AuthUser | null> {
   try {
+    const doFetch = (url: string, init: RequestInit) => {
+      if (accessToken) {
+        const headers = new Headers(init.headers);
+        headers.set("Authorization", `Bearer ${accessToken}`);
+        return fetch(url, { ...init, headers });
+      }
+      return authFetch(url, init);
+    };
+
     // 1. First sync to guarantee record exists
     if (meta) {
-      await fetch("/api/users/sync", {
+      await doFetch("/api/users/sync", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -58,7 +73,7 @@ async function syncAndFetchDbProfile(id: string, email: string, meta?: any): Pro
     }
 
     // 2. Fetch authoritative profile from /api/users/me
-    const res = await fetch("/api/users/me", {
+    const res = await doFetch("/api/users/me", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, email }),
@@ -124,7 +139,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               const meta = raw.user_metadata || {};
               const email = raw.email || "";
 
-              const dbUser = await syncAndFetchDbProfile(raw.id, email, meta);
+              const dbUser = await syncAndFetchDbProfile(raw.id, email, meta, session.access_token);
               if (!mounted) return;
               if (dbUser) {
                 saveLocalUser(dbUser);
@@ -158,7 +173,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               const meta = raw.user_metadata || {};
               const email = raw.email || "";
 
-              const dbUser = await syncAndFetchDbProfile(raw.id, email, meta);
+              const dbUser = await syncAndFetchDbProfile(raw.id, email, meta, session.access_token);
               if (!mounted) return;
               if (dbUser) {
                 saveLocalUser(dbUser);
@@ -239,7 +254,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         throw error;
       }
       if (data?.user) {
-        const profile = await syncAndFetchDbProfile(data.user.id, cleanEmail, data.user.user_metadata);
+        const profile = await syncAndFetchDbProfile(
+          data.user.id,
+          cleanEmail,
+          data.user.user_metadata,
+          data.session?.access_token
+        );
         if (profile) saveLocalUser(profile);
       }
       toast.success("Signed in successfully!");
@@ -306,13 +326,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         // If session exists immediately (e.g. email confirmations turned off in Supabase)
         if (data.session?.user) {
-          const profile = await syncAndFetchDbProfile(data.session.user.id, cleanEmail, {
-            full_name: parsedDetails.name,
-            student_id: parsedDetails.studentId,
-            batch: parsedDetails.batch,
-            department: parsedDetails.department,
-            user_name: parsedDetails.githubUsername?.replace(/^@/, ""),
-          });
+          const profile = await syncAndFetchDbProfile(
+            data.session.user.id,
+            cleanEmail,
+            {
+              full_name: parsedDetails.name,
+              student_id: parsedDetails.studentId,
+              batch: parsedDetails.batch,
+              department: parsedDetails.department,
+              user_name: parsedDetails.githubUsername?.replace(/^@/, ""),
+            },
+            data.session.access_token
+          );
           if (profile) saveLocalUser(profile);
           toast.success("Account created and signed in!");
           return { needsOtp: false };
@@ -404,7 +429,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       if (data?.user) {
-        const profile = await syncAndFetchDbProfile(data.user.id, cleanEmail, data.user.user_metadata);
+        const profile = await syncAndFetchDbProfile(
+          data.user.id,
+          cleanEmail,
+          data.user.user_metadata,
+          data.session?.access_token
+        );
         if (profile) saveLocalUser(profile);
       }
       toast.success("Email verified! Welcome to OSSCCU.");
@@ -453,7 +483,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!user) return;
 
     try {
-      const res = await fetch("/api/users/me", {
+      const res = await authFetch("/api/users/me", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: user.id, ...data }),

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { userService } from "@/backend/services/userService";
+import { requireAdmin } from "@/backend/lib/authGuard";
 import {
   isValidName,
   isValidStudentId,
@@ -7,8 +8,21 @@ import {
   VALIDATION_ERRORS,
 } from "@/lib/validation";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    const { searchParams } = new URL(request.url);
+    const countOnly = searchParams.get("count") === "true";
+
+    // Public stats endpoint: return count only (never expose emails or Student IDs)
+    if (countOnly) {
+      const list = await userService.getUsers();
+      return NextResponse.json({ count: list.length }, { status: 200 });
+    }
+
+    // Full user directory (contains emails & Student IDs): admin only
+    const guard = await requireAdmin(request);
+    if (guard.response) return guard.response;
+
     const list = await userService.getUsers();
     return NextResponse.json(list, { status: 200 });
   } catch (error) {
@@ -19,6 +33,9 @@ export async function GET() {
 
 export async function PATCH(request: NextRequest) {
   try {
+    const guard = await requireAdmin(request);
+    if (guard.response) return guard.response;
+
     const body = await request.json();
     const { userId, ...updates } = body;
     if (!userId) {

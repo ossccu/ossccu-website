@@ -13,7 +13,6 @@ import {
   Sparkles,
   ArrowRight,
   ExternalLink,
-  MessageSquare,
   Flame,
 } from "lucide-react";
 
@@ -221,19 +220,10 @@ export function EventsSection() {
             <h3 className="text-xl font-bold text-white mb-2">
               {activeTab === "upcoming" ? "No Upcoming Events Scheduled Yet" : "No Past Archive Entries"}
             </h3>
-            <p className="text-sm text-foreground/75 mb-6 leading-relaxed">
-              We&apos;re cooking up the next bootcamp and workshop series. Stay tuned on our Discord
-              community to get first access to registrations!
+            <p className="text-sm text-foreground/75 leading-relaxed">
+              We&apos;re cooking up the next bootcamp and workshop series. Check back soon for
+              upcoming sessions and registrations!
             </p>
-            <Button
-              asChild
-              className="bg-secondary text-secondary-foreground hover:bg-secondary/90 font-bold px-6 h-11 neon-button gap-2 text-xs"
-            >
-              <a href="https://discord.gg/ossccu" target="_blank" rel="noopener noreferrer">
-                <MessageSquare size={16} />
-                <span>Join Discord Community</span>
-              </a>
-            </Button>
           </div>
         )}
       </div>

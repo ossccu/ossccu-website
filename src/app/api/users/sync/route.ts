@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { userService } from "@/backend/services/userService";
+import { requireAuth } from "@/backend/lib/authGuard";
 import {
   isValidName,
   isValidStudentId,
@@ -9,9 +10,16 @@ import {
 
 export async function POST(request: NextRequest) {
   try {
+    const guard = await requireAuth(request);
+    if (guard.response) return guard.response;
+
     const body = await request.json();
     if (!body.id || !body.email) {
       return NextResponse.json({ error: "Missing required user fields" }, { status: 400 });
+    }
+
+    if (body.id !== guard.auth.userId && !guard.auth.isAdmin) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     if (body.name !== undefined && body.name !== null && String(body.name).trim() !== "") {
@@ -54,15 +62,16 @@ export async function POST(request: NextRequest) {
         ? String(body.name).trim()
         : body.email.split("@")[0].replace(/[0-9]/g, "") || "Member";
 
+    // Always force 'member' on sync so clients cannot self-assign admin
     const synced = await userService.syncUser({
       id: body.id,
-      email: body.email,
+      email: guard.auth.isAdmin ? body.email : guard.auth.email || body.email,
       name: cleanName,
       student_id: cleanStudentId,
       avatar_url: body.avatar_url,
       github_handle: body.github_handle,
       gitlab_handle: body.gitlab_handle,
-      role: body.role,
+      role: "member",
       department: body.department,
       batch: cleanBatch,
     });

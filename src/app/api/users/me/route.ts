@@ -1,12 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
 import { userService } from "@/backend/services/userService";
+import { requireAuth } from "@/backend/lib/authGuard";
 
 export async function POST(request: NextRequest) {
   try {
+    const guard = await requireAuth(request);
+    if (guard.response) return guard.response;
+
     const body = await request.json();
     const { id, email } = body;
     if (!id && !email) {
       return NextResponse.json({ error: "Missing identity" }, { status: 400 });
+    }
+
+    const isOwner =
+      (id && id === guard.auth.userId) ||
+      (email && email.toLowerCase().trim() === guard.auth.email);
+
+    if (!isOwner && !guard.auth.isAdmin) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     let user = id ? await userService.getUserById(id) : null;
@@ -27,10 +39,15 @@ export async function POST(request: NextRequest) {
 
 export async function PUT(request: NextRequest) {
   try {
+    const guard = await requireAuth(request);
+    if (guard.response) return guard.response;
+
     const body = await request.json();
     const { id, ...data } = body;
-    if (!id) {
-      return NextResponse.json({ error: "Missing user id" }, { status: 400 });
+    const targetId = id || guard.auth.userId;
+
+    if (targetId !== guard.auth.userId && !guard.auth.isAdmin) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     // Safety: enforce that user cannot mutate read-only fields directly via /me
@@ -42,7 +59,7 @@ export async function PUT(request: NextRequest) {
     delete data.batch;
     delete data.department;
 
-    const updated = await userService.updateUser(id, data);
+    const updated = await userService.updateUser(targetId, data);
     return NextResponse.json({ success: true, user: updated }, { status: 200 });
   } catch (error) {
     console.error("PUT /api/users/me error:", error);

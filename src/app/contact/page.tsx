@@ -7,7 +7,7 @@ import { ProjectFormDialog } from "@/frontend/components/ProjectFormDialog";
 import { useProjects } from "@/frontend/hooks/useProjects";
 import { ProjectInput } from "@/frontend/types/project";
 import { Button } from "@/frontend/components/ui/button";
-import { Mail, MessageCircle, Github, MapPin, Send } from "lucide-react";
+import { Mail, Github, MapPin, Send } from "lucide-react";
 import { toast } from "sonner";
 
 export default function ContactPage() {
@@ -83,21 +83,6 @@ export default function ContactPage() {
               <div className="min-w-0">
                 <h4 className="font-bold text-white text-sm">Official Email</h4>
                 <p className="text-xs text-primary font-mono truncate">ossccu.club@gmail.com</p>
-              </div>
-            </a>
-
-            <a
-              href="https://discord.gg/ossccu"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="bg-card/70 border border-secondary/25 hover:border-secondary rounded-xl p-5 flex items-center gap-4 transition-all hover:-translate-y-1 group block"
-            >
-              <div className="w-12 h-12 rounded-xl bg-secondary/10 border border-secondary/30 flex items-center justify-center text-secondary shrink-0 group-hover:scale-110 transition-transform">
-                <MessageCircle size={22} />
-              </div>
-              <div className="min-w-0">
-                <h4 className="font-bold text-white text-sm">Discord Community</h4>
-                <p className="text-xs text-secondary font-mono truncate">discord.gg/ossccu</p>
               </div>
             </a>
 
