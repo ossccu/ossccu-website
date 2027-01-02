@@ -31,7 +31,7 @@ interface NavbarProps {
 }
 
 export function Navbar({ onOpenSubmitModal }: NavbarProps) {
-  const { user, isAdmin, signOut } = useAuth();
+  const { user, isAdmin, isLoading, signOut } = useAuth();
   const [scrollProgress, setScrollProgress] = useState(0);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -207,6 +207,11 @@ export function Navbar({ onOpenSubmitModal }: NavbarProps) {
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
+            ) : isLoading ? (
+              <div
+                className="w-20 h-8 rounded-md bg-card/60 border border-primary/20 animate-pulse"
+                aria-hidden="true"
+              />
             ) : (
               <Button
                 size="sm"
@@ -233,6 +238,11 @@ export function Navbar({ onOpenSubmitModal }: NavbarProps) {
                   <span>My Profile</span>
                 </Link>
               </Button>
+            ) : isLoading ? (
+              <div
+                className="w-20 h-8 rounded-md bg-card/60 border border-primary/20 animate-pulse"
+                aria-hidden="true"
+              />
             ) : (
               <Button
                 size="sm"

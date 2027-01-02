@@ -36,11 +36,48 @@ function mapDbProfileToAuthUser(profile: any, fallbackUser?: Partial<AuthUser>):
   };
 }
 
+function readCachedUserForId(id: string): AuthUser | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = localStorage.getItem(LOCAL_STORAGE_AUTH_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as AuthUser;
+    if (parsed && parsed.id === id) {
+      // Never grant admin privileges from localStorage cache before server confirmation
+      return { ...parsed, role: "member", isAdmin: false };
+    }
+  } catch {
+    // Ignore malformed cache
+  }
+  return null;
+}
+
+function buildSessionFallbackUser(
+  raw: { id: string; email?: string; user_metadata?: Record<string, any> }
+): AuthUser {
+  const meta = raw.user_metadata || {};
+  const email = raw.email || "";
+  return {
+    id: raw.id,
+    email,
+    name: meta.full_name || meta.name || email.split("@")[0] || "Member",
+    avatarUrl:
+      meta.avatar_url ||
+      (meta.user_name ? `https://github.com/${meta.user_name}.png` : undefined),
+    githubUsername: meta.user_name || meta.preferred_username,
+    department: meta.department || "Computer Science and Engineering",
+    batch: meta.batch || undefined,
+    role: "member",
+    isAdmin: false,
+  };
+}
+
 async function syncAndFetchDbProfile(
   id: string,
   email: string,
   meta?: any,
-  accessToken?: string
+  accessToken?: string,
+  forceSync = false
 ): Promise<AuthUser | null> {
   try {
     const doFetch = (url: string, init: RequestInit) => {
@@ -52,8 +89,8 @@ async function syncAndFetchDbProfile(
       return authFetch(url, init);
     };
 
-    // 1. First sync to guarantee record exists
-    if (meta) {
+    const runSync = async () => {
+      if (!meta) return;
       await doFetch("/api/users/sync", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -70,14 +107,28 @@ async function syncAndFetchDbProfile(
           batch: meta.batch || undefined,
         }),
       }).catch(() => null);
+    };
+
+    if (forceSync) {
+      await runSync();
     }
 
-    // 2. Fetch authoritative profile from /api/users/me
-    const res = await doFetch("/api/users/me", {
+    // Fetch authoritative profile from /api/users/me (1 round-trip on repeat visits)
+    let res = await doFetch("/api/users/me", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ id, email }),
     });
+
+    // Backfill newly registered users if row wasn't created yet
+    if (res.status === 404 && meta && !forceSync) {
+      await runSync();
+      res = await doFetch("/api/users/me", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, email }),
+      });
+    }
 
     if (res.ok) {
       const data = await res.json();
@@ -128,6 +179,48 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
 
     async function initAuth() {
+      let inFlightId: string | null = null;
+      let inFlightPromise: Promise<AuthUser | null> | null = null;
+      let syncedAuthoritativeId: string | null = null;
+
+      const hydrateSessionUser = async (
+        session: { access_token?: string; user: { id: string; email?: string; user_metadata?: Record<string, any> } },
+        forceSync = false
+      ) => {
+        const raw = session.user;
+        const meta = raw.user_metadata || {};
+        const email = raw.email || "";
+
+        // Show cached or session-derived user immediately so Navbar never flashes "Sign In" on slow mobile networks
+        const preview = readCachedUserForId(raw.id) || buildSessionFallbackUser(raw);
+        if (mounted) {
+          setUser((prev) => (prev?.id === raw.id ? prev : preview));
+        }
+
+        let promise: Promise<AuthUser | null>;
+        if (!forceSync && inFlightId === raw.id && inFlightPromise) {
+          promise = inFlightPromise;
+        } else {
+          inFlightId = raw.id;
+          promise = syncAndFetchDbProfile(raw.id, email, meta, session.access_token, forceSync);
+          inFlightPromise = promise;
+        }
+
+        const dbUser = await promise;
+        if (inFlightPromise === promise) {
+          inFlightPromise = null;
+          inFlightId = null;
+        }
+        if (!mounted) return;
+        if (dbUser) {
+          syncedAuthoritativeId = raw.id;
+          saveLocalUser(dbUser);
+        } else {
+          // Keep preview/previous profile on transient mobile network errors instead of dropping to null
+          setUser((prev) => (prev?.id === raw.id ? prev : preview));
+        }
+      };
+
       try {
         if (isSupabaseConfigured && supabase) {
           const {
@@ -135,29 +228,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           } = supabase.auth.onAuthStateChange(async (event, session) => {
             if (!mounted) return;
             if (session?.user) {
-              const raw = session.user;
-              const meta = raw.user_metadata || {};
-              const email = raw.email || "";
-
-              const dbUser = await syncAndFetchDbProfile(raw.id, email, meta, session.access_token);
-              if (!mounted) return;
-              if (dbUser) {
-                saveLocalUser(dbUser);
-              } else {
-                const fallback: AuthUser = {
-                  id: raw.id,
-                  email,
-                  name: meta.full_name || meta.name || email.split("@")[0],
-                  avatarUrl: meta.avatar_url,
-                  githubUsername: meta.user_name || meta.preferred_username,
-                  department: meta.department || "Computer Science and Engineering",
-                  batch: meta.batch || undefined,
-                  role: "member",
-                  isAdmin: false,
-                };
-                saveLocalUser(fallback);
+              // Avoid redundant DB round-trips on mobile tab-focus token refreshes
+              if (event === "TOKEN_REFRESHED" && syncedAuthoritativeId === session.user.id) {
+                return;
               }
+              const shouldForceSync = event === "SIGNED_IN" || event === "USER_UPDATED";
+              await hydrateSessionUser(session, shouldForceSync);
             } else if (event === "SIGNED_OUT") {
+              syncedAuthoritativeId = null;
               saveLocalUser(null);
             }
           });
@@ -169,28 +247,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             } = await supabase.auth.getSession();
 
             if (session?.user && mounted) {
-              const raw = session.user;
-              const meta = raw.user_metadata || {};
-              const email = raw.email || "";
-
-              const dbUser = await syncAndFetchDbProfile(raw.id, email, meta, session.access_token);
-              if (!mounted) return;
-              if (dbUser) {
-                saveLocalUser(dbUser);
-              } else {
-                const fallback: AuthUser = {
-                  id: raw.id,
-                  email,
-                  name: meta.full_name || meta.name || email.split("@")[0],
-                  avatarUrl: meta.avatar_url || (meta.user_name ? `https://github.com/${meta.user_name}.png` : undefined),
-                  githubUsername: meta.user_name || meta.preferred_username,
-                  department: meta.department || "Computer Science and Engineering",
-                  batch: meta.batch || undefined,
-                  role: "member",
-                  isAdmin: false,
-                };
-                saveLocalUser(fallback);
-              }
+              await hydrateSessionUser(session, false);
               return;
             }
           } catch (err) {
@@ -258,7 +315,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           data.user.id,
           cleanEmail,
           data.user.user_metadata,
-          data.session?.access_token
+          data.session?.access_token,
+          true
         );
         if (profile) saveLocalUser(profile);
       }
@@ -336,7 +394,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               department: parsedDetails.department,
               user_name: parsedDetails.githubUsername?.replace(/^@/, ""),
             },
-            data.session.access_token
+            data.session.access_token,
+            true
           );
           if (profile) saveLocalUser(profile);
           toast.success("Account created and signed in!");
@@ -433,7 +492,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           data.user.id,
           cleanEmail,
           data.user.user_metadata,
-          data.session?.access_token
+          data.session?.access_token,
+          true
         );
         if (profile) saveLocalUser(profile);
       }
